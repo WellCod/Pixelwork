@@ -125,11 +125,11 @@ export class EditorController {
   private compiledCache: { version: number; result: CompileResult } | null = null;
 
   /** Documento salvo de referência, para saber se há edição a perder ao sair. */
-  private baseline: string;
+  private baseline: { json: string; hasReception: boolean };
 
   constructor(doc: TiledDoc) {
     this.stack = new CommandStack(doc);
-    this.baseline = JSON.stringify(doc);
+    this.baseline = this.captureBaseline();
     this.stack.subscribe(() => {
       this.receptionMoveBlocked = false;
       if (this.tool === 'reception' && receptionCabinOf(this.doc)) this.tool = 'select';
@@ -342,11 +342,21 @@ export class EditorController {
 
   /** O documento atual passa a ser o salvo (depois de recarregar o mapa do servidor). */
   markClean(): void {
-    this.baseline = JSON.stringify(this.doc);
+    this.baseline = this.captureBaseline();
+  }
+
+  get removesReception(): boolean {
+    const result = this.compiled();
+    return this.baseline.hasReception && result.ok && !result.map.reception;
   }
 
   get dirty(): boolean {
-    return JSON.stringify(this.doc) !== this.baseline;
+    return JSON.stringify(this.doc) !== this.baseline.json;
+  }
+
+  private captureBaseline() {
+    const result = this.compiled();
+    return { json: JSON.stringify(this.doc), hasReception: result.ok && Boolean(result.map.reception) };
   }
 
   /** Objeto sob o tile, procurando as camadas de cima para baixo (PICK_ORDER). */
