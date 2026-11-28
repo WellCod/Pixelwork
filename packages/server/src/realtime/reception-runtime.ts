@@ -99,8 +99,8 @@ export class ReceptionRuntime {
   }
 
   replaceMap(map: CompiledMap): void {
-    this.stop('left');
     this.map = map;
+    this.stop(map.reception ? 'left' : 'unavailable');
     this.publish(this.presence());
   }
 
@@ -111,11 +111,15 @@ export class ReceptionRuntime {
   }
 
   start(visitor: ReceptionVisitor): void {
+    if (!this.map.reception) {
+      this.reject(visitor, 'unavailable');
+      return;
+    }
     if (this.lease) {
       if (this.lease.visitor.id !== visitor.id) this.reject(visitor, 'busy');
       return;
     }
-    if (!this.enabled || !this.deps.voice.ready() || !this.map.reception) {
+    if (!this.enabled || !this.deps.voice.ready()) {
       this.reject(visitor, 'unavailable');
       return;
     }

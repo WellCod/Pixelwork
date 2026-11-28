@@ -436,10 +436,10 @@ function receptionPoint(doc: TiledDoc): TiledObject | undefined {
   return layer?.type === 'objectgroup' ? layer.objects[0] : undefined;
 }
 
-/** Indica se o mapa já tem uma cabine. Um ponto antigo sem balcão pode ser reaproveitado. */
-export function hasReceptionCabin(doc: TiledDoc): boolean {
-  return receptionPoint(doc) !== undefined &&
-    objectLayer(doc, 'furniture').objects.some((object) => linkedReceptionOf(doc, object));
+/** Localiza o balcão vinculado ao NPC. Um ponto antigo sem balcão pode ser reaproveitado. */
+export function receptionCabinOf(doc: TiledDoc): TiledObject | undefined {
+  if (!receptionPoint(doc)) return undefined;
+  return objectLayer(doc, 'furniture').objects.find((object) => linkedReceptionOf(doc, object));
 }
 
 function receptionFootprintIsFree(map: CompiledMap, counter: TiledObject, width: number, height: number): boolean {
@@ -455,7 +455,7 @@ function receptionFootprintIsFree(map: CompiledMap, counter: TiledObject, width:
 
 /** Coloca o balcão e o ponto sentado juntos, criando a camada opcional quando necessário. */
 export function placeReceptionCabin(doc: TiledDoc, tx: number, ty: number): EditorCommand | null {
-  if (hasReceptionCabin(doc)) return null;
+  if (receptionCabinOf(doc)) return null;
   const compiled = compileMap(doc);
   if (!compiled.ok) return null;
   const { tileset, item } = RECEPTION_COUNTERS.down;

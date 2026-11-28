@@ -205,6 +205,7 @@ export class ClientWorld {
         break;
       case 'reception.state':
         this.reception = message.reception;
+        if (!this.reception) this.receptionAnswer = '';
         this.emit({ type: 'reception' });
         break;
       case 'reception.destination':

@@ -1,14 +1,15 @@
 import { compileMap } from '@pixelwork/shared';
 import { spaceMembers } from '@pixelwork/shared/schema';
-import { CommandStack, objectLayer, placeReceptionCabin, type TiledDoc } from '@pixelwork/shared/editor';
+import { CommandStack, objectLayer, placeReceptionCabin, receptionCabinOf, removeObject, type TiledDoc } from '@pixelwork/shared/editor';
 import { buildTestMap } from '@pixelwork/shared/testing';
 import { and, eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadDemoTemplate } from '../demo.ts';
-import { api, Bot, loginGuest, startTestServer } from '../test/harness.ts';
+import { FakeMedia } from '../test/fake-media.ts';
+import { api, Bot, loginGuest, startTestServer, until } from '../test/harness.ts';
 
 describe('configuração por coworking da recepção', () => {
-  it('publica uma cabine nova pelo editor e permite atendimento no mapa após autorização', async () => {
+  it('publica uma cabine pelo editor e encerra o atendimento ao publicar sua remoção', async () => {
     const map = buildTestMap({ width: 20, height: 12, spawns: [[1, 1]],
       zones: [{ key: 'aurora', name: 'Aurora', type: 'meeting', x: 8, y: 3, w: 3, h: 3 }] }) as unknown as TiledDoc;
     const stack = new CommandStack(map);
@@ -36,8 +37,10 @@ describe('configuração por coworking da recepção', () => {
     legacy.undo();
     expect(objectLayer(legacy.doc, 'reception').objects).toEqual([legacyPoint]);
 
-    const server = await startTestServer({ map, receptionVoice: {
-      mode: 'local', ready: () => true, start: () => Promise.resolve(), stop: () => Promise.resolve(),
+    const media = new FakeMedia();
+    const stopVoice = vi.fn(() => Promise.resolve());
+    const server = await startTestServer({ map, media, receptionVoice: {
+      mode: 'local', ready: () => true, start: () => Promise.resolve(), stop: stopVoice,
     } });
     let bot: Bot | undefined;
     try {
@@ -56,7 +59,36 @@ describe('configuração por coworking da recepção', () => {
       bot.send({ t: 'reception.ask', text: 'Onde fica a Sala Aurora?' });
       expect((await bot.next('reception.answer')).text).toContain('Aurora');
       bot.send({ t: 'reception.start', consent: true });
-      expect(await bot.next('reception.session', (message) => message.state === 'active')).toMatchObject({ state: 'active' });
+      const session = await bot.next('reception.session', (message) => message.state === 'active');
+      if (session.state !== 'active') throw new Error('sessão de voz ausente');
+
+      const cabin = receptionCabinOf(stack.doc);
+      if (!cabin) throw new Error('balcão da recepção ausente');
+      stack.execute(removeObject(stack.doc, 'furniture', cabin.id));
+      const removed = stack.doc;
+      expect(receptionCabinOf(removed)).toBeUndefined();
+      const withoutReception = compileMap(removed);
+      expect(withoutReception.ok && withoutReception.map.reception === undefined).toBe(true);
+      stack.undo();
+      expect(stack.doc).toEqual(published);
+      stack.redo();
+      expect(stack.doc).toEqual(removed);
+
+      expect((await api(server, guest, 'PUT', `${root}/map`, { map: removed, baseVersion: 2 })).status).toBe(200);
+      expect(await bot.next('reception.session', (message) => message.state === 'ended'))
+        .toMatchObject({ state: 'ended', reason: 'unavailable' });
+      expect((await bot.next('reception.state', (message) => message.reception === null)).reception).toBeNull();
+      await until(() => media.removed.some(({ identity }) => identity === session.identity));
+      expect(stopVoice).toHaveBeenCalledOnce();
+      expect((await api(server, guest, 'GET', `${root}/reception`)).json)
+        .toEqual({ enabled: true, installationEnabled: true, hasMarker: false });
+
+      bot.send({ t: 'reception.ask', text: 'Onde fica a Sala Aurora?' });
+      bot.send({ t: 'reception.start', consent: true });
+      expect(await bot.next('reception.session', (message) => message.state === 'ended'))
+        .toMatchObject({ state: 'ended', reason: 'unavailable' });
+      await bot.flush();
+      expect(bot.inbox.some(({ t }) => t === 'reception.answer')).toBe(false);
     } finally {
       await bot?.close();
       await server.stop();
