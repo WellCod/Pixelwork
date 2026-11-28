@@ -183,7 +183,7 @@ Há um atendimento por coworking, um limite global e uma cota diária por cowork
 
 1. Crie um ambiente Python 3.12 fora da pasta do projeto e instale o SDK livre com `python -m pip install livekit==1.3.0`.
 2. Aplique `pnpm db:migrate` no banco de desenvolvimento. No `.env`, defina `RECEPTIONIST_ENABLED=true` e `RECEPTIONIST_PYTHON` como o caminho absoluto do executável desse ambiente. Os limites de sessões, duração e cota diária estão no `.env.example`.
-3. Entre no coworking como admin, abra **Recepção** e autorize o recurso. A demo restaurada a partir do mapa padrão inclui o ponto. Em outro mapa, adicione no Tiled um ponto em uma camada de objetos chamada `reception`, em área aberta e caminhável.
+3. A demo inclui a cabine. Em outro mapa, abra **Editar mapa → Recepção**, coloque o balcão em uma área livre e salve. Como administrador, abra **Recepção** na barra superior e autorize o atendimento no coworking.
 
 ### Usar voz local em português
 

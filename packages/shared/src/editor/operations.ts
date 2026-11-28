@@ -36,7 +36,7 @@ const CLOCKWISE: Record<Dir, Dir> = { up: 'right', right: 'down', down: 'left', 
 
 const inside = (doc: TiledDoc, x: number, y: number) => x >= 0 && y >= 0 && x < doc.width && y < doc.height;
 /** Pegada em pixels (canto superior esquerdo em x, y) cabe inteira no mapa. */
-const fits = (doc: TiledDoc, x: number, y: number, width: number, height: number) =>
+const fits = (doc: Pick<TiledDoc, 'width' | 'height'>, x: number, y: number, width: number, height: number) =>
   x >= 0 && y >= 0 && x + width <= doc.width * TILE_PX && y + height <= doc.height * TILE_PX;
 
 function allObjects(doc: TiledDoc): TiledObject[] {
@@ -431,12 +431,77 @@ function receptionSeat(counter: TiledObject, direction: Dir) {
   return { x: counter.x + width / 2, y: direction === 'up' ? counter.y + halfTile : top - halfTile };
 }
 
+function receptionPoint(doc: TiledDoc): TiledObject | undefined {
+  const layer = doc.layers.find((candidate) => candidate.name === 'reception');
+  return layer?.type === 'objectgroup' ? layer.objects[0] : undefined;
+}
+
+/** Indica se o mapa já tem uma cabine. Um ponto antigo sem balcão pode ser reaproveitado. */
+export function hasReceptionCabin(doc: TiledDoc): boolean {
+  return receptionPoint(doc) !== undefined &&
+    objectLayer(doc, 'furniture').objects.some((object) => linkedReceptionOf(doc, object));
+}
+
+function receptionFootprintIsFree(map: CompiledMap, counter: TiledObject, width: number, height: number): boolean {
+  const top = counter.y - height;
+  if (!fits(map, counter.x, top, width, height)) return false;
+  for (let row = Math.floor(top / TILE_PX); row < Math.ceil(counter.y / TILE_PX); row++) {
+    for (let column = Math.floor(counter.x / TILE_PX); column < Math.ceil((counter.x + width) / TILE_PX); column++) {
+      if (!isWalkable(map, column, row)) return false;
+    }
+  }
+  return true;
+}
+
+/** Coloca o balcão e o ponto sentado juntos, criando a camada opcional quando necessário. */
+export function placeReceptionCabin(doc: TiledDoc, tx: number, ty: number): EditorCommand | null {
+  if (hasReceptionCabin(doc)) return null;
+  const compiled = compileMap(doc);
+  if (!compiled.ok) return null;
+  const { tileset, item } = RECEPTION_COUNTERS.down;
+  const { tileWidth: width, tileHeight: height } = TILESETS[tileset];
+  const counter = baseObject(nextObjectId(doc), { x: tx * TILE_PX, y: (ty + 1) * TILE_PX, width, height });
+  if (!receptionFootprintIsFree(compiled.map, counter, width, height)) return null;
+  const furniture = placeFurniture(doc, tileset, frameOf(tileset, item), tx, ty);
+  if (!furniture) return null;
+  const placed = apply(doc, furniture).doc;
+  const commands: EditorCommand[] = [furniture];
+  if (!placed.layers.some((layer) => layer.name === 'reception')) {
+    const layerId = Math.max(placed.nextlayerid ?? 1,
+      ...placed.layers.map(({ id }) => typeof id === 'number' ? id + 1 : 1));
+    commands.push({
+      kind: 'setDocFields',
+      fields: {
+        layers: [...placed.layers, {
+          id: layerId, name: 'reception', type: 'objectgroup', objects: [],
+          draworder: 'topdown', x: 0, y: 0, visible: true, opacity: 1,
+        }],
+        nextlayerid: layerId + 1,
+      },
+    });
+  }
+  const existingPoint = receptionPoint(doc);
+  const seatedPoint = {
+    ...receptionSeat(counter, 'down'),
+    properties: [
+      ...(existingPoint?.properties ?? []).filter(({ name }) =>
+        name !== 'orientation' && name !== 'seated' && name !== RECEPTION_COUNTER_PROPERTY),
+      { name: 'seated', type: 'bool', value: true },
+      { name: RECEPTION_COUNTER_PROPERTY, type: 'int', value: counter.id },
+    ],
+  };
+  commands.push(existingPoint
+    ? { kind: 'replaceObject', layer: 'reception', object: { ...existingPoint, ...seatedPoint } }
+    : addWithKey(placed, 'reception', (id) => baseObject(id, { name: 'Recepção', point: true, ...seatedPoint })));
+  const command: EditorCommand = { kind: 'batch', commands };
+  return compileMap(apply(doc, command).doc).ok ? command : null;
+}
+
 /** Localiza o NPC do balcão, inclusive em mapas anteriores ao vínculo por ID. */
 export function linkedReceptionOf(doc: TiledDoc, counter: TiledObject): TiledObject | undefined {
   const direction = receptionCounterDirection(doc, counter);
   if (!direction) return undefined;
-  const layer = doc.layers.find((candidate) => candidate.name === 'reception');
-  const point = layer?.type === 'objectgroup' ? layer.objects[0] : undefined;
+  const point = receptionPoint(doc);
   if (!point || propertyValue(point, 'seated') !== true) return undefined;
   const linkedId = propertyValue(point, RECEPTION_COUNTER_PROPERTY);
   if (linkedId !== undefined) return linkedId === counter.id ? point : undefined;
@@ -452,13 +517,7 @@ function replaceReceptionCabin(doc: TiledDoc, counter: TiledObject, reception: T
   const { tileset } = RECEPTION_COUNTERS[direction];
   const width = moved.width || TILESETS[tileset].tileWidth;
   const height = moved.height || TILESETS[tileset].tileHeight;
-  const top = moved.y - height;
-  if (!fits(doc, moved.x, top, width, height)) return null;
-  for (let row = Math.floor(top / TILE_PX); row < Math.ceil(moved.y / TILE_PX); row++) {
-    for (let column = Math.floor(moved.x / TILE_PX); column < Math.ceil((moved.x + width) / TILE_PX); column++) {
-      if (!isWalkable(vacant.map, column, row)) return null;
-    }
-  }
+  if (!receptionFootprintIsFree(vacant.map, moved, width, height)) return null;
   const point = {
     ...reception,
     ...receptionSeat(moved, direction),

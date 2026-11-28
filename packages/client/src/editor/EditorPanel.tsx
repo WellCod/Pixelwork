@@ -1,5 +1,5 @@
 import { DIRS, type Dir } from '@pixelwork/shared';
-import { MAX_DESKS_PER_ROW, adoptDocument, textProp, type DeskArrangement, type RugId, type TiledDoc, type ZoneType } from '@pixelwork/shared/editor';
+import { MAX_DESKS_PER_ROW, adoptDocument, hasReceptionCabin, textProp, type DeskArrangement, type RugId, type TiledDoc, type ZoneType } from '@pixelwork/shared/editor';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import smallOffice from '../../../../maps/templates/small-office.json';
 import { api, mapApi } from '../api.ts';
@@ -20,6 +20,7 @@ const TOOLS: { tool: Tool; label: string; hint: string }[] = [
   { tool: 'zone', label: 'Zona', hint: 'Arraste para desenhar a zona.' },
   { tool: 'desk', label: 'Mesa', hint: 'Clique no mapa para colocar a mesa ou bancada.' },
   { tool: 'spawn', label: 'Spawn', hint: 'Clique onde as pessoas aparecem ao entrar.' },
+  { tool: 'reception', label: 'Recepção', hint: 'Clique no canto inferior esquerdo do balcão. Deixe espaço livre atrás para a recepcionista.' },
 ];
 
 const DIR_LABEL: Record<Dir, string> = { up: 'cima', down: 'baixo', left: 'esquerda', right: 'direita' };
@@ -50,6 +51,7 @@ export function EditorPanel({ controller, spaceId, baseVersion, localDraft, onBa
   const errors = controller.errors();
   const selected = controller.selected();
   const receptionSelected = Boolean(controller.selectedReception());
+  const hasReception = hasReceptionCabin(controller.doc);
   const layer = controller.selection?.layer;
 
   useEffect(() => {
@@ -167,7 +169,8 @@ export function EditorPanel({ controller, spaceId, baseVersion, localDraft, onBa
               type="button"
               className={controller.tool === entry.tool ? 'primary' : ''}
               aria-pressed={controller.tool === entry.tool}
-              title={entry.hint}
+              disabled={entry.tool === 'reception' && hasReception}
+              title={entry.tool === 'reception' && hasReception ? 'Este mapa já tem uma cabine da recepção.' : entry.hint}
               onClick={() => controller.setTool(entry.tool)}
             >
               {entry.label}
@@ -175,6 +178,9 @@ export function EditorPanel({ controller, spaceId, baseVersion, localDraft, onBa
           ))}
         </div>
         <p className="muted">{TOOLS.find((entry) => entry.tool === controller.tool)?.hint} Setas movem a câmera.</p>
+        {controller.tool === 'reception' && controller.receptionMoveBlocked && (
+          <p className="error" role="status">Escolha um local livre com espaço para o balcão e a recepcionista em uma área aberta.</p>
+        )}
 
         {controller.tool === 'floor' && (
           <label className="fields">
@@ -303,6 +309,7 @@ export function EditorPanel({ controller, spaceId, baseVersion, localDraft, onBa
         <section>
           <h3>Selecionado</h3>
           {receptionSelected && <p className="muted">Cabine da recepção. Arraste ou gire o balcão para mover a recepcionista junto.</p>}
+          {receptionSelected && !localDraft && <p className="muted">Depois de salvar o mapa, abra Recepção na barra superior e autorize o atendimento neste coworking.</p>}
           {receptionSelected && controller.receptionMoveBlocked && (
             <p className="error" role="status">Escolha um local livre com espaço para o balcão e a recepcionista em uma área aberta.</p>
           )}

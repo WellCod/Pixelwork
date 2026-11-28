@@ -34,7 +34,7 @@ export function ReceptionSettingsModal({ spaceId, onClose }: { spaceId: string; 
       {settings && (
         <>
           <p>{settings.installationEnabled ? 'A recepção está habilitada nesta instalação.' : 'A recepção está desligada nesta instalação.'}</p>
-          {!settings.hasMarker && <p>Adicione o ponto da recepção ao mapa no Tiled.</p>}
+          {!settings.hasMarker && <p>Abra Editar mapa, use a ferramenta Recepção para colocar a cabine e salve o mapa.</p>}
           <label className="row">
             <input type="checkbox" checked={settings.enabled} disabled={saving} onChange={(event) => { void toggle(event.target.checked); }} />
             Autorizar a recepção neste coworking

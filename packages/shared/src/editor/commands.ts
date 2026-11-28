@@ -46,6 +46,7 @@ export interface TiledDoc {
   width: number;
   height: number;
   nextobjectid?: number;
+  nextlayerid?: number;
   properties?: TiledProperty[];
   layers: (TileLayer | ObjectLayer)[];
   [key: string]: unknown;
@@ -68,6 +69,8 @@ export type EditorCommand =
 /** `undefined` explícito: no desfazer, remove o campo que não existia. */
 export interface DocFields {
   nextobjectid?: number | undefined;
+  nextlayerid?: number | undefined;
+  layers?: TiledDoc['layers'];
   properties?: TiledProperty[] | undefined;
   /** Referências aos tilesets do catálogo; cresce quando o mapa passa a usar um tileset novo. */
   tilesets?: TilesetRef[] | undefined;
@@ -166,6 +169,15 @@ export function apply(doc: TiledDoc, command: EditorCommand): { doc: TiledDoc; i
         previous.nextobjectid = doc.nextobjectid;
         if (command.fields.nextobjectid === undefined) delete next.nextobjectid;
         else next.nextobjectid = command.fields.nextobjectid;
+      }
+      if ('nextlayerid' in command.fields) {
+        previous.nextlayerid = doc.nextlayerid;
+        if (command.fields.nextlayerid === undefined) delete next.nextlayerid;
+        else next.nextlayerid = command.fields.nextlayerid;
+      }
+      if (command.fields.layers) {
+        previous.layers = doc.layers;
+        next.layers = command.fields.layers;
       }
       if ('properties' in command.fields) {
         previous.properties = doc.properties;
