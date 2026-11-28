@@ -544,7 +544,7 @@ export class WorldScene extends Phaser.Scene {
     const reception = world.reception;
     if (!reception) return;
     const seated = world.map.reception?.seated === true;
-    const { x, y, sprite, stool } = drawReceptionAvatar(this, reception.x, reception.y, seated);
+    const { x, y, sprite, stool } = drawReceptionAvatar(this, reception.x, reception.y, seated, world.map.reception?.facing);
     const label = new NamePill(this).set('Recepção · IA', reception.status === 'available' ? 'available' : 'away', false)
       .setPosition(x, seated ? y - 31 : y + 1).setDepth(LABEL_DEPTH);
     const ring = this.add.ellipse(x, y - 1, 14, 6, SPEAKING_COLOR, 0.35).setStrokeStyle(1, SPEAKING_COLOR).setDepth(y - 0.5).setVisible(false);

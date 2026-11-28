@@ -41,6 +41,36 @@
           "value": "foosball-vertical"
         }
       ]
+    },
+    {
+      "id": 2,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "item_id",
+          "type": "string",
+          "value": "reception-left"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "item_id",
+          "type": "string",
+          "value": "reception-right"
+        }
+      ]
     }
   ]
 }

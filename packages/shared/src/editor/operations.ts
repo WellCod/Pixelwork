@@ -8,7 +8,7 @@ import { compileMap, isWalkable, type CompiledMap, type ZoneType } from '../map.
 
 // Declarado no map.ts (uma fonte só); o editor reexporta porque o cliente importa daqui.
 export type { ZoneType };
-import type { Dir } from '../protocol.ts';
+import { DIRS, type Dir } from '../protocol.ts';
 import {
   objectLayer,
   propertyValue,
@@ -402,19 +402,91 @@ export function rotateDesk(doc: TiledDoc, id: number): EditorCommand | null {
 // ---- comuns ----
 
 const RECEPTION_COUNTER_PROPERTY = 'reception_counter_id';
+const RECEPTION_COUNTERS = {
+  down: { tileset: 'furniture-3x2', item: 'reception' },
+  left: { tileset: 'furniture-2x3', item: 'reception-left' },
+  up: { tileset: 'furniture-3x2', item: 'reception-back' },
+  right: { tileset: 'furniture-2x3', item: 'reception-right' },
+} as const;
+
+function receptionCounterDirection(doc: TiledDoc, counter: TiledObject): Dir | undefined {
+  const references = (doc.tilesets as TilesetRef[] | undefined) ?? [];
+  const gid = (counter.gid ?? 0) & 0x0fffffff;
+  return DIRS.find((direction) => {
+    const { tileset, item } = RECEPTION_COUNTERS[direction];
+    const ref = references.find(({ source }) => source === `${tileset}.tsj`);
+    return ref !== undefined && gid === ref.firstgid + frameOf(tileset, item);
+  });
+}
+
+/** Ponto no tile imediatamente atrás do centro do balcão. */
+function receptionSeat(counter: TiledObject, direction: Dir) {
+  const { tileset } = RECEPTION_COUNTERS[direction];
+  const width = counter.width || TILESETS[tileset].tileWidth;
+  const height = counter.height || TILESETS[tileset].tileHeight;
+  const halfTile = TILE_PX / 2;
+  const top = counter.y - height;
+  if (direction === 'left') return { x: counter.x + width + halfTile, y: top + height / 2 };
+  if (direction === 'right') return { x: counter.x - halfTile, y: top + height / 2 };
+  return { x: counter.x + width / 2, y: direction === 'up' ? counter.y + halfTile : top - halfTile };
+}
 
 /** Localiza o NPC do balcão, inclusive em mapas anteriores ao vínculo por ID. */
 export function linkedReceptionOf(doc: TiledDoc, counter: TiledObject): TiledObject | undefined {
-  const ref = (doc.tilesets as TilesetRef[] | undefined)?.find(({ source }) => source === 'furniture-3x2.tsj');
-  if (!ref || ((counter.gid ?? 0) & 0x0fffffff) !== ref.firstgid + frameOf('furniture-3x2', 'reception')) return undefined;
+  const direction = receptionCounterDirection(doc, counter);
+  if (!direction) return undefined;
   const layer = doc.layers.find((candidate) => candidate.name === 'reception');
   const point = layer?.type === 'objectgroup' ? layer.objects[0] : undefined;
   if (!point || propertyValue(point, 'seated') !== true) return undefined;
   const linkedId = propertyValue(point, RECEPTION_COUNTER_PROPERTY);
   if (linkedId !== undefined) return linkedId === counter.id ? point : undefined;
-  const width = counter.width || TILESETS['furniture-3x2'].tileWidth;
-  const height = counter.height || TILESETS['furniture-3x2'].tileHeight;
-  return point.x === counter.x + width / 2 && point.y === counter.y - height - TILE_PX / 2 ? point : undefined;
+  const seat = receptionSeat(counter, direction);
+  return point.x === seat.x && point.y === seat.y ? point : undefined;
+}
+
+function replaceReceptionCabin(doc: TiledDoc, counter: TiledObject, reception: TiledObject,
+  counterCommand: EditorCommand, moved: TiledObject, direction: Dir): EditorCommand | null {
+  // O balcão anterior deixa de contar como obstáculo quando as duas pegadas se sobrepõem.
+  const vacant = compileMap(apply(doc, removeObject(doc, 'furniture', counter.id)).doc);
+  if (!vacant.ok) return null;
+  const { tileset } = RECEPTION_COUNTERS[direction];
+  const width = moved.width || TILESETS[tileset].tileWidth;
+  const height = moved.height || TILESETS[tileset].tileHeight;
+  const top = moved.y - height;
+  if (!fits(doc, moved.x, top, width, height)) return null;
+  for (let row = Math.floor(top / TILE_PX); row < Math.ceil(moved.y / TILE_PX); row++) {
+    for (let column = Math.floor(moved.x / TILE_PX); column < Math.ceil((moved.x + width) / TILE_PX); column++) {
+      if (!isWalkable(vacant.map, column, row)) return null;
+    }
+  }
+  const point = {
+    ...reception,
+    ...receptionSeat(moved, direction),
+    properties: [
+      ...(reception.properties ?? []).filter(({ name }) => name !== RECEPTION_COUNTER_PROPERTY && name !== 'orientation'),
+      { name: RECEPTION_COUNTER_PROPERTY, type: 'int', value: counter.id },
+      ...(direction === 'down' ? [] : [{ name: 'orientation', type: 'string', value: direction }]),
+    ],
+  };
+  const command: EditorCommand = { kind: 'batch', commands: [counterCommand, { kind: 'replaceObject', layer: 'reception', object: point }] };
+  return compileMap(apply(doc, command).doc).ok ? command : null;
+}
+
+/** Gira o balcão e muda o assento de lado em um único passo do editor. */
+export function rotateReceptionCabin(doc: TiledDoc, id: number): EditorCommand | null {
+  const counter = findObject(doc, 'furniture', id);
+  const reception = linkedReceptionOf(doc, counter);
+  const current = receptionCounterDirection(doc, counter);
+  if (!reception || !current) return null;
+  const direction = CLOCKWISE[current];
+  const { tileset, item } = RECEPTION_COUNTERS[direction];
+  const { tileWidth: width, tileHeight: height } = TILESETS[tileset];
+  const oldHeight = counter.height || TILESETS[RECEPTION_COUNTERS[current].tileset].tileHeight;
+  const moved = { ...counter, y: counter.y - oldHeight + height, width, height, rotation: 0 };
+  const command = withTileset(doc, tileset, (firstgid) => ({
+    kind: 'replaceObject', layer: 'furniture', object: { ...moved, gid: firstgid + frameOf(tileset, item) },
+  }));
+  return replaceReceptionCabin(doc, counter, reception, command, moved, direction);
 }
 
 /** Move mantendo a chave (zone_key, desk_key): é por ela que trancas e atribuições acham o objeto. */
@@ -437,33 +509,10 @@ export function moveObject(doc: TiledDoc, layer: ObjectLayerName, id: number, tx
   if ((layer === 'zones' || layer === 'desks') && !fits(doc, x, y, objectWidth, objectHeight)) return null;
   if (layer === 'furniture' && !fits(doc, x, y - objectHeight, objectWidth, objectHeight)) return null;
   if (x === object.x && y === object.y) return null;
-  const moved: EditorCommand = { kind: 'replaceObject', layer, object: { ...object, x, y } };
+  const moved = { ...object, x, y };
+  const command: EditorCommand = { kind: 'replaceObject', layer, object: moved };
   const reception = layer === 'furniture' ? linkedReceptionOf(doc, object) : undefined;
-  if (!reception) return moved;
-
-  // O balcão anterior deixa de contar como obstáculo quando as duas pegadas se sobrepõem.
-  const withoutCabin = apply(doc, removeObject(doc, layer, id)).doc;
-  const vacant = compileMap(withoutCabin);
-  if (!vacant.ok) return null;
-  const width = object.width || TILESETS['furniture-3x2'].tileWidth;
-  const height = object.height || TILESETS['furniture-3x2'].tileHeight;
-  if (!fits(doc, x, y - height, width, height)) return null;
-  for (let row = Math.floor((y - height) / TILE_PX); row <= ty; row++) {
-    for (let column = tx; column < Math.ceil((x + width) / TILE_PX); column++) {
-      if (!isWalkable(vacant.map, column, row)) return null;
-    }
-  }
-  const point = {
-    ...reception,
-    x: reception.x + x - object.x,
-    y: reception.y + y - object.y,
-    properties: [
-      ...(reception.properties ?? []).filter(({ name }) => name !== RECEPTION_COUNTER_PROPERTY),
-      { name: RECEPTION_COUNTER_PROPERTY, type: 'int', value: object.id },
-    ],
-  };
-  const command: EditorCommand = { kind: 'batch', commands: [moved, { kind: 'replaceObject', layer: 'reception', object: point }] };
-  return compileMap(apply(doc, command).doc).ok ? command : null;
+  return reception ? replaceReceptionCabin(doc, object, reception, command, moved, receptionCounterDirection(doc, object) ?? 'down') : command;
 }
 
 /** Remove o objeto; o id tem que existir (erro em vez de comando vazio). */

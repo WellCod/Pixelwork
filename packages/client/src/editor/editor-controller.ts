@@ -17,6 +17,7 @@ import {
   removeObject,
   rotateDesk,
   rotateGameTable,
+  rotateReceptionCabin,
   setZoneProps,
   type DeskArrangement,
   type ObjectLayerName,
@@ -93,7 +94,8 @@ function firstGid(doc: TiledDoc, id: TilesetId): number | null {
 export const FURNITURE_TILESETS = TILESET_IDS.filter((id) => id.startsWith('furniture') && id !== 'furniture-2x3');
 
 export const FURNITURE_OPTIONS = FURNITURE_TILESETS.flatMap((tileset) =>
-  Object.entries(TILESETS[tileset].items).map(([frame, item]) => ({ tileset, frame: Number(frame), item })),
+  Object.entries(TILESETS[tileset].items).filter(([, item]) => item !== 'reception-back')
+    .map(([frame, item]) => ({ tileset, frame: Number(frame), item })),
 );
 
 export type FurnitureChoice = { tileset: TilesetId; frame: number };
@@ -286,7 +288,16 @@ export class EditorController {
   rotateSelected(): void {
     const selection = this.selection;
     if (selection?.layer === 'desks') this.stack.execute(rotateDesk(this.doc, selection.id));
-    if (selection?.layer === 'furniture') this.stack.execute(rotateGameTable(this.doc, selection.id));
+    if (selection?.layer !== 'furniture') return;
+    if (this.selectedReception()) {
+      const rotated = rotateReceptionCabin(this.doc, selection.id);
+      if (!rotated) {
+        this.receptionMoveBlocked = true;
+        this.changed();
+        return;
+      }
+      this.stack.execute(rotated);
+    } else this.stack.execute(rotateGameTable(this.doc, selection.id));
   }
 
   setZone(values: { name?: string; type?: ZoneType }): void {

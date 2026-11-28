@@ -412,7 +412,8 @@ export const TILESETS: Record<TilesetId, { tileWidth: number; tileHeight: number
       2,
       3,
       4,
-      5
+      5,
+      6
     ],
     "items": {
       "0": "meeting-table-long",
@@ -420,7 +421,8 @@ export const TILESETS: Record<TilesetId, { tileWidth: number; tileHeight: number
       "2": "ping-pong",
       "3": "sofa-l",
       "4": "reception",
-      "5": "foosball"
+      "5": "foosball",
+      "6": "reception-back"
     }
   },
   "desk-decor-extras": {
@@ -455,11 +457,15 @@ export const TILESETS: Record<TilesetId, { tileWidth: number; tileHeight: number
     "tilecount": 8,
     "collides": [
       0,
-      1
+      1,
+      2,
+      3
     ],
     "items": {
       "0": "ping-pong-vertical",
-      "1": "foosball-vertical"
+      "1": "foosball-vertical",
+      "2": "reception-left",
+      "3": "reception-right"
     }
   },
   "desk-decor-halloween": {

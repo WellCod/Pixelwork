@@ -302,7 +302,7 @@ export function EditorPanel({ controller, spaceId, baseVersion, localDraft, onBa
       {selected && (
         <section>
           <h3>Selecionado</h3>
-          {receptionSelected && <p className="muted">Cabine da recepção. Arraste o balcão para mover a recepcionista junto.</p>}
+          {receptionSelected && <p className="muted">Cabine da recepção. Arraste ou gire o balcão para mover a recepcionista junto.</p>}
           {receptionSelected && controller.receptionMoveBlocked && (
             <p className="error" role="status">Escolha um local livre com espaço para o balcão e a recepcionista em uma área aberta.</p>
           )}
@@ -344,7 +344,7 @@ export function EditorPanel({ controller, spaceId, baseVersion, localDraft, onBa
               </button>
             </div>
           )}
-          {controller.selectedGameTable() && (
+          {(receptionSelected || controller.selectedGameTable()) && (
             <button type="button" onClick={() => controller.rotateSelected()}>
               Girar (R)
             </button>

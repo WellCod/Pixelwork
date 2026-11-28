@@ -232,6 +232,27 @@ const receptionDesk = make(48, 32, (canvas) => {
   canvas.outline('navy', (_x, y) => y >= 16);
 });
 
+const receptionBack = make(48, 32, (canvas) => {
+  canvas.box(0, 9, 48, 7, RAMPS.white);
+  canvas.box(0, 16, 48, 14, BLUE);
+  canvas.hline(4, 26, 40, 'blue');
+  canvas.rect(10, 3, 10, 7, 'shadow').rect(12, 4, 6, 4, 'slate').rect(14, 9, 2, 2, 'dusk');
+  canvas.rect(34, 10, 6, 3, 'leaf').px(35, 9, 'emerald').px(38, 9, 'emerald');
+});
+
+function receptionSide(facing: 'left' | 'right') {
+  return make(32, 48, (canvas) => {
+    const x = (left: number, width: number) => facing === 'left' ? left : 32 - left - width;
+    canvas.box(x(3, 25), 4, 25, 34, RAMPS.white);
+    canvas.box(x(3, 6), 9, 6, 33, BLUE);
+    canvas.box(x(3, 25), 37, 25, 8, BLUE);
+    canvas.vline(x(5, 1), 13, 25, 'sky');
+    canvas.rect(x(16, 7), 21, 7, 12, 'shadow').rect(x(17, 4), 22, 4, 9, 'sky');
+    canvas.rect(x(20, 4), 27, 4, 2, 'dusk');
+    canvas.rect(x(12, 6), 12, 6, 5, 'fern').px(x(14, 1), 11, 'leaf').px(x(16, 1), 10, 'emerald');
+  });
+}
+
 const foosball = make(48, 32, (canvas) => {
   canvas.box(4, 6, 40, 18, TABLE_GREEN);
   canvas.rect(4, 6, 40, 2, 'bark').rect(4, 22, 40, 2, 'bark');
@@ -275,6 +296,7 @@ export const FURNITURE_3X2: TileArt[] = [
   { pixels: lSofa, collides: true, itemId: 'sofa-l' },
   { pixels: receptionDesk, collides: true, itemId: 'reception' },
   { pixels: foosball, collides: true, itemId: 'foosball' },
+  { pixels: receptionBack, collides: true, itemId: 'reception-back' },
 ];
 
 /** Tileset de mesas de conferência, com um assento por coluna em cada lado. */
@@ -315,8 +337,10 @@ const foosballVertical = make(32, 48, (canvas) => {
   }
 });
 
-/** Tileset das mesas de jogos na vertical. */
+/** Tileset dos móveis na vertical. */
 export const FURNITURE_2X3: TileArt[] = [
   { pixels: pingPongVertical, collides: true, itemId: 'ping-pong-vertical' },
   { pixels: foosballVertical, collides: true, itemId: 'foosball-vertical' },
+  { pixels: receptionSide('left'), collides: true, itemId: 'reception-left' },
+  { pixels: receptionSide('right'), collides: true, itemId: 'reception-right' },
 ];

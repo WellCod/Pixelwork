@@ -1,5 +1,5 @@
 import { compileMap, findPath, frameOf, isWalkable, nextProximity, TILE_PX, type MapError } from '@pixelwork/shared';
-import { CommandStack, linkedReceptionOf, moveObject, objectLayer, removeObject, type TilesetRef } from '@pixelwork/shared/editor';
+import { CommandStack, linkedReceptionOf, moveObject, objectLayer, placeFurniture, removeObject, rotateReceptionCabin, type TilesetRef } from '@pixelwork/shared/editor';
 import { buildTestMap } from '@pixelwork/shared/testing';
 import { describe, expect, it } from 'vitest';
 import { loadDemoTemplate, loadTemplate, withDemoReception } from './demo.ts';
@@ -62,6 +62,42 @@ describe('marcador de recepção', () => {
     expect(objectLayer(stack.doc, 'reception').objects).toHaveLength(0);
     stack.undo();
     expect(stack.doc).toEqual(moved);
+  });
+
+  it('gira a cabine nas quatro direções e mantém a cadeira atrás do balcão', () => {
+    const template = loadDemoTemplate();
+    const furniture = objectLayer(template, 'furniture').objects;
+    const counter = furniture.find((entry) => linkedReceptionOf(template, entry));
+    if (!counter) throw new Error('balcão da recepção ausente');
+    const stack = new CommandStack(template);
+    stack.execute(placeFurniture(template, 'furniture', frameOf('furniture', 'plant'), 34, 15));
+    expect(rotateReceptionCabin(stack.doc, counter.id)).toBeNull();
+    stack.undo();
+
+    const orientations = [
+      { x: 36, y: 14, seated: true, facing: 'left' },
+      { x: 35, y: 15, seated: true, facing: 'up' },
+      { x: 33, y: 14, seated: true, facing: 'right' },
+      { x: 35, y: 12, seated: true },
+    ];
+    for (const [index, expected] of orientations.entries()) {
+      const rotation = rotateReceptionCabin(stack.doc, counter.id);
+      expect(rotation?.kind).toBe('batch');
+      stack.execute(rotation);
+      const compiled = compileMap(stack.doc);
+      const balcony = objectLayer(stack.doc, 'furniture').objects.find(({ id }) => id === counter.id);
+      if (!compiled.ok || !balcony) throw new Error('cabine inválida depois do giro');
+      expect(compiled.map.reception).toEqual(expected);
+      expect(isWalkable(compiled.map, expected.x, expected.y)).toBe(true);
+      expect(isWalkable(compiled.map, 34, 15)).toBe(index % 2 === 1);
+      expect(balcony.width / TILE_PX).toBe(index % 2 === 0 ? 2 : 3);
+    }
+    stack.undo();
+    const previous = compileMap(stack.doc);
+    expect(previous.ok && previous.map.reception).toEqual(orientations[2]);
+    stack.redo();
+    const final = compileMap(stack.doc);
+    expect(final.ok && final.map.reception).toEqual(orientations[3]);
   });
 
   it.each<[unknown, MapError['code']]>([

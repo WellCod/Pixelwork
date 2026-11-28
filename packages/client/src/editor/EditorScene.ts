@@ -1,4 +1,4 @@
-import { TILESETS, TILESET_IDS, TILE_PX, gameTableLayout, gameTableSides, isWalkable, tilesetImageUrl, type CompiledDesk } from '@pixelwork/shared';
+import { DIRS, TILESETS, TILESET_IDS, TILE_PX, gameTableLayout, gameTableSides, isWalkable, tilesetImageUrl, type CompiledDesk } from '@pixelwork/shared';
 import { propertyValue, textProp, type TiledObject } from '@pixelwork/shared/editor';
 import * as Phaser from 'phaser';
 import { isTyping, releaseFocus } from '../input-focus.ts';
@@ -292,8 +292,9 @@ export class EditorScene extends Phaser.Scene {
   private drawReception(point: TiledObject): void {
     if (!point.point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
     const seated = propertyValue(point, 'seated') === true;
+    const facing = DIRS.find((direction) => direction === propertyValue(point, 'orientation')) ?? 'down';
     const { x, y, sprite, stool } = drawReceptionAvatar(
-      this, Math.floor(point.x / TILE_PX), Math.floor(point.y / TILE_PX), seated, 3.99,
+      this, Math.floor(point.x / TILE_PX), Math.floor(point.y / TILE_PX), seated, facing, facing === 'up' ? 4.5 : 3.99,
     );
     const label = this.text(x, y + (seated ? -31 : 1), 'Recepção').setOrigin(0.5, 0).setDepth(6);
     this.content.push(sprite, label);
