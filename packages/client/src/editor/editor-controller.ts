@@ -14,6 +14,7 @@ import {
   paint,
   paintRug,
   placeFurniture,
+  placeReceptionCabin,
   removeObject,
   rotateDesk,
   rotateGameTable,
@@ -27,7 +28,7 @@ import {
   type ZoneType,
 } from '@pixelwork/shared/editor';
 
-export type Tool = 'select' | 'floor' | 'wall' | 'rug' | 'erase' | 'furniture' | 'zone' | 'desk' | 'spawn';
+export type Tool = 'select' | 'floor' | 'wall' | 'rug' | 'erase' | 'furniture' | 'zone' | 'desk' | 'spawn' | 'reception';
 
 export interface Selection {
   layer: ObjectLayerName;
@@ -204,6 +205,18 @@ export class EditorController {
     switch (this.tool) {
       case 'furniture': {
         this.stack.execute(placeFurniture(doc, this.furniture.tileset, this.furniture.frame, tx, ty));
+        break;
+      }
+      case 'reception': {
+        const command = placeReceptionCabin(doc, tx, ty);
+        if (!command) {
+          this.receptionMoveBlocked = true;
+          this.changed();
+          break;
+        }
+        this.stack.execute(command);
+        this.tool = 'select';
+        this.selectLast('furniture');
         break;
       }
       case 'desk': {

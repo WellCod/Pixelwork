@@ -323,6 +323,12 @@ export class EditorScene extends Phaser.Scene {
           graphics.lineStyle(1, color, 0.9).strokeRect(desk.x * TILE_PX, desk.y * TILE_PX, desk.width * TILE_PX, desk.height * TILE_PX);
           graphics.fillStyle(color, 0.95).fillCircle((desk.chairX + 0.5) * TILE_PX, (desk.chairY + 0.5) * TILE_PX, 3);
         }
+      } else if (tool === 'reception') {
+        const { tileWidth, tileHeight } = TILESETS['furniture-3x2'];
+        const top = (y + 1) * TILE_PX - tileHeight;
+        const left = x * TILE_PX;
+        graphics.lineStyle(1, 0xfee761, 0.9).strokeRect(left, top, tileWidth, tileHeight);
+        graphics.fillStyle(0xfee761, 0.9).fillCircle(left + tileWidth / 2, top - TILE_PX / 2, 3);
       } else {
         graphics.lineStyle(1, 0xffffff, 0.6).strokeRect(x * TILE_PX, y * TILE_PX, TILE_PX, TILE_PX);
       }
