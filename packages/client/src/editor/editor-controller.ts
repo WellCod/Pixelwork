@@ -15,6 +15,7 @@ import {
   paintRug,
   placeFurniture,
   placeReceptionCabin,
+  receptionCabinOf,
   removeObject,
   rotateDesk,
   rotateGameTable,
@@ -131,6 +132,7 @@ export class EditorController {
     this.baseline = JSON.stringify(doc);
     this.stack.subscribe(() => {
       this.receptionMoveBlocked = false;
+      if (this.tool === 'reception' && receptionCabinOf(this.doc)) this.tool = 'select';
       // Objeto selecionado pode ter sumido num desfazer.
       if (this.selection && !this.selected()) this.selection = null;
       this.changed();
@@ -164,6 +166,13 @@ export class EditorController {
     this.deskPlacementBlocked = false;
     this.receptionMoveBlocked = false;
     if (tool !== 'select') this.selection = null;
+    if (tool === 'reception') {
+      const cabin = receptionCabinOf(this.doc);
+      if (cabin) {
+        this.tool = 'select';
+        this.selection = { layer: 'furniture', id: cabin.id };
+      }
+    }
     this.changed();
   }
 
