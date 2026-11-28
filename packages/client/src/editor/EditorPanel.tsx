@@ -24,6 +24,7 @@ const TOOLS: { tool: Tool; label: string; hint: string }[] = [
 ];
 
 const DIR_LABEL: Record<Dir, string> = { up: 'cima', down: 'baixo', left: 'esquerda', right: 'direita' };
+const RECEPTION_REMOVAL_WARNING = 'Ao publicar o mapa sem a cabine, qualquer conversa ativa com a recepcionista será encerrada. O atendimento por voz e texto ficará indisponível neste mapa.';
 
 /** Re-renderiza o componente a cada mudança do controlador (versão como snapshot). */
 export function useEditor(controller: EditorController): EditorController {
@@ -76,29 +77,36 @@ export function EditorPanel({ controller, spaceId, baseVersion, localDraft, onBa
     return () => window.removeEventListener('keydown', onKey);
   }, [controller]);
 
-  /** Valida no servidor, confirma a liberação de mesas ocupadas que somem e salva com a versão base. */
+  /** Valida o mapa, confirma os efeitos da mudança e salva com a versão base. */
   const save = async () => {
+    const doc = controller.doc;
+    const removesReception = controller.removesReception;
     setSaving(true);
     setStatus(null);
     try {
       if (localDraft) {
-        sessionStorage.setItem(demoDraftKey(spaceId), JSON.stringify(controller.doc));
+        if (removesReception && !confirm(`Você vai salvar apenas a cópia desta aba.\n\n${RECEPTION_REMOVAL_WARNING}\n\nSalvar a cópia sem a cabine?`)) return;
+        sessionStorage.setItem(demoDraftKey(spaceId), JSON.stringify(doc));
         controller.markClean();
         setStatus({ kind: 'ok', text: 'Cópia salva nesta aba.' });
         return;
       }
-      const validation = await mapApi.validate(spaceId, controller.doc);
+      const validation = await mapApi.validate(spaceId, doc);
+      if (controller.doc !== doc) {
+        setStatus({ kind: 'error', text: 'O mapa mudou durante a validação. Salve novamente.' });
+        return;
+      }
       if (validation.errors.length > 0) {
         setStatus({ kind: 'error', text: 'O servidor recusou o mapa: corrija os erros abaixo.' });
         return;
       }
-      if (
-        validation.orphanDesks.length > 0 &&
-        !confirm(`Estas mesas ocupadas deixam de existir e serão liberadas: ${validation.orphanDesks.join(', ')}. Salvar mesmo assim?`)
-      ) {
-        return;
+      const warnings = [];
+      if (removesReception) warnings.push(RECEPTION_REMOVAL_WARNING);
+      if (validation.orphanDesks.length > 0) {
+        warnings.push(`Estas mesas ocupadas deixam de existir e serão liberadas: ${validation.orphanDesks.join(', ')}.`);
       }
-      await mapApi.save(spaceId, controller.doc, baseVersion);
+      if (warnings.length > 0 && !confirm(`${warnings.join('\n\n')}\n\nSalvar mesmo assim?`)) return;
+      await mapApi.save(spaceId, doc, baseVersion);
       onClose();
     } catch (error) {
       const code = (error as { code?: unknown }).code;
