@@ -872,6 +872,26 @@ Decisões da fase 7 (editor no app, `packages/client/src/editor`):
   sobe com `docker run`, porque o service container do GitHub não aceita `--dev --bind 0.0.0.0`.
   O estado de debug do E2E é o mesmo `window.__pixelwork` do modo de desenvolvimento.
 
+### E2E local da cabine da recepção
+
+O teste usa a demo com voz local e LiveKit ativos. A configuração do cliente em
+`packages/client/.env.local` deve apontar `VITE_RECEPTION_TEST_SPACE_ID` para o coworking
+**Teste da recepção**, com a cabine instalada perto do ponto de entrada. Use o mesmo
+`.env` que iniciou o servidor. O cenário fica desativado na suíte padrão.
+
+No PowerShell, execute na raiz do projeto:
+
+```powershell
+$env:PIXELWORK_RECEPTION_E2E = '1'
+$env:PIXELWORK_E2E_URL = 'https://192.168.8.39:5173'
+node --env-file=.env --env-file=packages/client/.env.local node_modules/@playwright/test/cli.js test e2e/reception-cabin.spec.ts
+```
+
+O Playwright cria um admin e um participante temporários em contextos distintos. A remoção
+encerra a sessão ativa, retira a trilha de áudio e desativa o texto. A restauração permite
+uma nova sessão de voz e volta a responder por texto. O teste publica apenas no laboratório e
+confere o registro da demo compartilhada antes e depois.
+
 ## Replay determinístico (revisão de 2026-11)
 
 - Cada runtime grava o que a simulação recebeu: `join` (com a posição), `leave`, cada passo
