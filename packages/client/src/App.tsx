@@ -12,7 +12,7 @@ import { InviteModal } from './ui/InviteModal.tsx';
 import { InvitePage } from './ui/InvitePage.tsx';
 import { MapModal } from './ui/MapModal.tsx';
 import { ReceptionSettingsModal } from './ui/ReceptionSettingsModal.tsx';
-import { RestoreTestReceptionButton } from './ui/RestoreTestReceptionButton.tsx';
+import { TestReceptionCabinButton } from './ui/TestReceptionCabinButton.tsx';
 import { errorMessage } from './ui/useWorld.ts';
 
 /** Coworking aberto: o detalhe vindo da API e o mapa já compilado. */
@@ -310,10 +310,11 @@ export function App() {
             <button type="button" onClick={() => setOpenModal('reception')}>
               Recepção
             </button>
-            {import.meta.env.DEV && current.space.id === import.meta.env.VITE_RECEPTION_TEST_SPACE_ID && !current.map.reception && (
-              <RestoreTestReceptionButton
+            {import.meta.env.DEV && current.space.id === import.meta.env.VITE_RECEPTION_TEST_SPACE_ID && (
+              <TestReceptionCabinButton
                 key={current.space.id}
                 space={current.space}
+                hasReception={Boolean(current.map.reception)}
                 disabled={editor !== null || switchingSpace || connectionStatus !== 'online'}
                 onError={warn}
               />

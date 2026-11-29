@@ -9,6 +9,7 @@ import { isTyping } from '../input-focus.ts';
 import { label } from '../ui/labels.ts';
 import { categorize } from './categories.ts';
 import { FLOOR_OPTIONS, FURNITURE_OPTIONS, RUG_OPTIONS, WALL_OPTIONS, demoDraftKey, type EditorController, type Tool } from './editor-controller.ts';
+import { RECEPTION_REMOVAL_WARNING } from './reception-warning.ts';
 
 const TOOLS: { tool: Tool; label: string; hint: string }[] = [
   { tool: 'select', label: 'Selecionar', hint: 'Clique para selecionar; arraste para mover.' },
@@ -24,7 +25,6 @@ const TOOLS: { tool: Tool; label: string; hint: string }[] = [
 ];
 
 const DIR_LABEL: Record<Dir, string> = { up: 'cima', down: 'baixo', left: 'esquerda', right: 'direita' };
-const RECEPTION_REMOVAL_WARNING = 'Ao publicar o mapa sem a cabine, qualquer conversa ativa com a recepcionista será encerrada. O atendimento por voz e texto ficará indisponível neste mapa.';
 
 /** Re-renderiza o componente a cada mudança do controlador (versão como snapshot). */
 export function useEditor(controller: EditorController): EditorController {
