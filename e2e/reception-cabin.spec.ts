@@ -184,6 +184,20 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
       expect(await readSpace(lab.id)).toEqual(current);
     };
 
+    const expectInvalidBodyBlocked = async (map: TiledDoc, current: typeof before) => {
+      expect(compileMap(map).ok).toBe(true);
+      const response = await admin.request.put(mapUrl, {
+        headers: { Origin: origin },
+        data: { map, baseVersion: String(current.mapVersion) },
+      });
+      if (response.ok()) {
+        removedVersion = current.mapVersion + 1;
+      }
+      expect(response.status()).toBe(400);
+      expect(await response.json()).toMatchObject({ error: 'invalid_body', issues: [{ path: 'baseVersion' }] });
+      expect(await readSpace(lab.id)).toEqual(current);
+    };
+
     try {
       expect((await anonymous.request.get(origin + '/me')).status()).toBe(401);
       // A terceira sessão entra como convidado sem consumir um convite do laboratório.
@@ -198,6 +212,9 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
       });
       await test.step('Remover a cabine com mapa inválido retorna 422', async () => {
         await expectInvalidChangeBlocked(removalMap, before);
+      });
+      await test.step('Remover a cabine com corpo inválido retorna 400', async () => {
+        await expectInvalidBodyBlocked(removalMap, before);
       });
       await askAboutAurora(visitor);
       const firstVoice = await startVoice(visitor);
@@ -267,6 +284,9 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
       });
       await test.step('Restaurar a cabine com mapa inválido retorna 422', async () => {
         await expectInvalidChangeBlocked(originalMap, withoutCabin);
+      });
+      await test.step('Restaurar a cabine com corpo inválido retorna 400', async () => {
+        await expectInvalidBodyBlocked(originalMap, withoutCabin);
       });
       await restore.click();
       await expect(remove).toBeEnabled();
