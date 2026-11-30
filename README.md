@@ -20,7 +20,7 @@ Coworking virtual em pixel art 2D com voz e vídeo por proximidade, mapas person
 
 ### Atendimento por voz local
 
-![Recepcionista sentada atrás do balcão azul na ponta direita do corredor central, com o indicador de fala e o painel de atendimento por voz local aberto](docs/prints/recepcao-voz-local.png)
+![Recepcionista sentada atrás da cabine verde redesenhada, com uma placa na frente e o painel para conversar por voz ou texto](docs/prints/recepcao-voz-local.png)
 
 ### Rota até a sala Aurora
 
@@ -56,9 +56,9 @@ Na captura, **Redefinir janela** restaurou a posição e o tamanho padrão sem i
 | --- | --- |
 | ![Editor de avatar com a coleção Grinch selecionada](docs/prints/avatar.png) | ![Editor de decoração com a coleção Natal e a prévia da mesa](docs/prints/mesa-decorar.png) |
 
-| Destinos no celular | Ações no mapa |
+| Destinos no celular | Controles do mapa no celular |
 | --- | --- |
-| <img src="docs/prints/mapa-celular.png" width="230" alt="Menu com os destinos do coworking no celular"> | <img src="docs/prints/jogos-celular.png" width="230" alt="Avatar ao lado da mesa de pingue-pongue com a ação Jogar no celular"> |
+| <img src="docs/prints/mapa-celular.png" width="260" alt="Busca de salas, mesas e pessoas na lista de destinos do celular"> | <img src="docs/prints/jogos-celular.png" width="260" alt="Mapa da área de jogos no celular com Conversar, Mapa e o menu Mais aberto, mostrando zoom e diagnóstico"> |
 
 Capturas da demo local.
 
