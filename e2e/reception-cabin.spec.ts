@@ -171,6 +171,19 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
       expect(await readSpace(lab.id)).toEqual(current);
     };
 
+    const expectInvalidChangeBlocked = async (map: TiledDoc, current: typeof before) => {
+      const response = await admin.request.put(mapUrl, {
+        headers: { Origin: origin },
+        data: { map: { ...map, tilewidth: 0 }, baseVersion: current.mapVersion },
+      });
+      if (response.ok()) {
+        removedVersion = current.mapVersion + 1;
+      }
+      expect(response.status()).toBe(422);
+      expect(await response.json()).toEqual({ error: 'invalid_map', errors: [{ code: 'wrong_tile_size' }] });
+      expect(await readSpace(lab.id)).toEqual(current);
+    };
+
     try {
       expect((await anonymous.request.get(origin + '/me')).status()).toBe(401);
       // A terceira sessão entra como convidado sem consumir um convite do laboratório.
@@ -182,6 +195,9 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
       await test.step('Somente o admin pode remover a cabine', async () => {
         await expect(remove).toBeEnabled();
         await expectCabinChangeBlocked(removalMap, before);
+      });
+      await test.step('Remover a cabine com mapa inválido retorna 422', async () => {
+        await expectInvalidChangeBlocked(removalMap, before);
       });
       await askAboutAurora(visitor);
       const firstVoice = await startVoice(visitor);
@@ -248,6 +264,9 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
       });
       await test.step('Restaurar com a versão anterior à remoção retorna 409', async () => {
         await expectStaleChangeBlocked(originalMap, withoutCabin);
+      });
+      await test.step('Restaurar a cabine com mapa inválido retorna 422', async () => {
+        await expectInvalidChangeBlocked(originalMap, withoutCabin);
       });
       await restore.click();
       await expect(remove).toBeEnabled();
