@@ -243,7 +243,6 @@ export function GameView({ space, map, linkedZone, onLinkHandled, onStatus, onMa
               </>
             )}
           </div>
-          {!editor && <ChatBox world={world} send={send} />}
           {!editor && <GameWindow world={world} send={send} />}
           {!editor && <RaceWindow world={world} send={send} />}
           {replayOpen && (
@@ -256,15 +255,12 @@ export function GameView({ space, map, linkedZone, onLinkHandled, onStatus, onMa
             />
           )}
           {!editor && (
-            <div className="zoom-controls" aria-label="Navegação do mapa">
-              <NetOverlay sim={netSim} world={world} stats={netStats} {...(space.role === 'admin' ? { onReplay: () => setReplayOpen(true) } : {})} />
+            <div className="map-toolbar" role="group" aria-label="Controles do mapa">
+              <ChatBox world={world} send={send} />
+              <div className="map-toolbar-spacer" />
               <MapDestinations world={world} targets={targets} followPath={followPath} online={connectionStatus === 'online'} spaceId={space.id} />
-              <button type="button" title="Afastar (-)" aria-label="Afastar" onClick={() => worldScene.current?.zoom(-1)}>
-                −
-              </button>
-              <button type="button" title="Aproximar (+)" aria-label="Aproximar" onClick={() => worldScene.current?.zoom(1)}>
-                +
-              </button>
+              <NetOverlay sim={netSim} world={world} stats={netStats} onZoom={(delta) => worldScene.current?.zoom(delta)}
+                {...(space.role === 'admin' ? { onReplay: () => setReplayOpen(true) } : {})} />
             </div>
           )}
           {connectionStatus === 'replaced' && (

@@ -282,12 +282,9 @@ export const cardboardBox = draw((canvas) => {
 });
 
 export const barStool = draw((canvas) => {
-  canvas.box(4, 4, 8, 3, RAMPS.woodLight);
-  canvas.outline('rust');
-  canvas.vline(7, 7, 6, 'dusk').vline(8, 7, 6, 'gray');
-  canvas.hline(5, 11, 6, 'gray');
-  canvas.box(5, 13, 6, 2, RAMPS.charcoal);
-  canvas.outline('ink', (_x, y) => y >= 13);
+  canvas.vline(4, 7, 7, 'dusk').vline(11, 7, 7, 'dusk');
+  canvas.hline(5, 11, 6, 'slate').hline(3, 14, 3, 'ink').hline(10, 14, 3, 'ink');
+  canvas.box(2, 4, 12, 5, RAMPS.woodLight).hline(4, 5, 7, 'cream');
 });
 
 export const sideTable = draw((canvas) => {

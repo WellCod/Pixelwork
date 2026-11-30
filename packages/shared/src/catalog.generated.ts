@@ -379,7 +379,7 @@ export const TILESETS: Record<TilesetId, { tileWidth: number; tileHeight: number
     "tileWidth": 32,
     "tileHeight": 32,
     "columns": 8,
-    "tilecount": 8,
+    "tilecount": 16,
     "collides": [
       0,
       1,
@@ -388,7 +388,8 @@ export const TILESETS: Record<TilesetId, { tileWidth: number; tileHeight: number
       4,
       5,
       6,
-      7
+      7,
+      8
     ],
     "items": {
       "0": "meeting-table-round",
@@ -398,7 +399,8 @@ export const TILESETS: Record<TilesetId, { tileWidth: number; tileHeight: number
       "4": "vending-machine",
       "5": "arcade",
       "6": "planter",
-      "7": "whiteboard"
+      "7": "whiteboard",
+      "8": "corkboard"
     }
   },
   "furniture-3x2": {

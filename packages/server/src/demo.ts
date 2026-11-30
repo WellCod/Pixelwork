@@ -7,6 +7,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from './db.ts';
 import { uuidv7 } from './ids.ts';
 import { withAuroraConferenceTable } from './demo-aurora.ts';
+import { withDemoFurniture } from './demo-furniture.ts';
 import { withDemoHolidayArea } from './demo-holiday-area.ts';
 
 export const DEMO_ORG_SLUG = 'demo';
@@ -86,7 +87,7 @@ export function withDemoReception(original: TiledDoc): TiledDoc {
 /** Mapa usado na criação e no reset da demo. */
 export function loadDemoTemplate(): TiledDoc {
   const template = withDemoDeskDecor(loadTemplate('small-office') as TiledDoc);
-  return withDemoReception(withAuroraConferenceTable(withDemoHolidayArea(template)));
+  return withDemoFurniture(withDemoReception(withAuroraConferenceTable(withDemoHolidayArea(template))));
 }
 
 /** Cria a org Demo e o coworking de demonstração; não mexe no que já existe. */

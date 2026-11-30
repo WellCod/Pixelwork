@@ -794,28 +794,22 @@ a.button {
 
 /* ---- chat e zoom ---- */
 
-.chat-hint,
-.chat-touch,
-.chat-box {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  max-width: calc(100% - 120px);
-}
-
 .chat-hint {
   font-size: 0.8em;
   color: var(--muted);
   pointer-events: none;
 }
 
-.chat-touch,
 .chat-box {
-  z-index: 4;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  max-width: 100%;
+  pointer-events: auto;
 }
 
-.chat-touch button {
-  min-height: 40px;
+.chat-touch {
+  position: relative;
 }
 
 .chat-touch-error {
@@ -833,26 +827,37 @@ a.button {
   width: min(420px, 60vw);
 }
 
-.zoom-controls {
+.map-toolbar {
   position: absolute;
+  left: 12px;
   right: 12px;
   bottom: 12px;
   display: flex;
-  gap: 4px;
+  align-items: end;
+  gap: 6px;
+  pointer-events: none;
   z-index: 4;
 }
 
-.zoom-controls button {
-  width: 32px;
-  padding: 4px 0;
-  font-family: var(--pixel-font);
+.map-toolbar button,
+.map-toolbar details,
+.map-toolbar .net-overlay {
+  pointer-events: auto;
 }
 
-.zoom-controls .map-destinations > button {
-  width: auto;
-  min-width: 52px;
-  padding-inline: 8px;
-  font-family: inherit;
+.map-toolbar-spacer {
+  flex: 1;
+}
+
+.bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.bar-menu {
+  display: none;
 }
 
 /* ---- ações e destinos do mapa ---- */
@@ -928,12 +933,11 @@ a.button {
     display: block;
   }
 
-  .zoom-controls .map-destinations button {
-    min-width: 50px;
-    width: auto;
-    height: 100%;
-    padding-inline: 8px;
-    font-family: inherit;
+  .map-toolbar button,
+  .map-toolbar summary {
+    box-sizing: border-box;
+    min-height: 44px;
+    min-width: 48px;
   }
 
   .world-action {
@@ -1516,21 +1520,62 @@ a.button {
   }
 
   .chat-box {
-    max-width: calc(100% - 168px);
+    width: 100%;
   }
 
   .chat-box input {
     box-sizing: border-box;
-    max-width: 100%;
+    width: 100%;
   }
 
   .bar {
     padding: 6px 10px;
+    position: relative;
+    z-index: 10;
+    flex-wrap: nowrap;
   }
 
   .bar select {
-    max-width: 100%;
-    flex: 1 1 160px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .bar .spacer {
+    display: none;
+  }
+
+  .bar-menu {
+    display: block;
+    min-height: 44px;
+  }
+
+  .bar .status {
+    white-space: nowrap;
+  }
+
+  .bar-actions {
+    position: absolute;
+    inset: calc(100% + 4px) 10px auto auto;
+    display: grid;
+    padding: 8px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  .bar-actions[data-expanded='false'] {
+    display: none;
+  }
+
+  .bar-actions button,
+  .bar-actions a {
+    min-height: 44px;
+  }
+
+  .bar-actions a {
+    display: grid;
+    place-items: center;
   }
 
   .media-controls {
@@ -1639,11 +1684,14 @@ a.button {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  display: grid;
+  place-items: center;
 }
 
 .diagnostics-menu > div {
   position: absolute;
   bottom: 100%;
+  right: 0;
   display: grid;
   min-width: max-content;
   padding: 6px;
@@ -1651,6 +1699,12 @@ a.button {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+}
+
+.map-zoom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
 }
 
 .diagnostics-menu > div button {

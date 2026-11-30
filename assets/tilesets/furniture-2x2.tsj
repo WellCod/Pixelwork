@@ -4,11 +4,11 @@
   "name": "furniture-2x2",
   "image": "furniture-2x2.png",
   "imagewidth": 256,
-  "imageheight": 32,
+  "imageheight": 64,
   "tilewidth": 32,
   "tileheight": 32,
   "columns": 8,
-  "tilecount": 8,
+  "tilecount": 16,
   "margin": 0,
   "spacing": 0,
   "tiles": [
@@ -129,6 +129,21 @@
           "name": "item_id",
           "type": "string",
           "value": "whiteboard"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "item_id",
+          "type": "string",
+          "value": "corkboard"
         }
       ]
     }

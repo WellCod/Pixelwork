@@ -74,10 +74,10 @@ const aquarium = make(32, 16, (canvas) => {
 });
 
 const bench = make(32, 16, (canvas) => {
-  canvas.box(1, 6, 30, 4, RAMPS.woodLight);
-  canvas.hline(1, 9, 30, 'peach');
-  canvas.vline(3, 10, 4, 'clay').vline(28, 10, 4, 'clay');
-  canvas.outline('clay');
+  canvas.rect(3, 4, 2, 11, 'dusk').rect(27, 4, 2, 11, 'dusk');
+  canvas.box(1, 2, 30, 5, RAMPS.woodLight).hline(3, 5, 26, 'clay');
+  canvas.box(1, 8, 30, 4, RAMPS.woodLight).hline(3, 10, 26, 'peach');
+  canvas.hline(3, 14, 3, 'ink').hline(26, 14, 3, 'ink');
 });
 
 const sideboard = make(32, 16, (canvas) => {
@@ -92,10 +92,25 @@ const sideboard = make(32, 16, (canvas) => {
 
 // ---- 2x2 (32x32) ----
 
+function tableChair(canvas: Canvas, x: number, y: number, side: 'north' | 'south' | 'west' | 'east', size: number): void {
+  const vertical = side === 'west' || side === 'east';
+  const width = vertical ? 7 : size;
+  const height = vertical ? size : 8;
+  const upholstery = { outline: 'deepteal', dark: 'slate', base: 'teal', light: 'seafoam' } satisfies Ramp;
+  canvas.rect(x + 1, y + height - 2, 2, 2, 'ink').rect(x + width - 3, y + height - 2, 2, 2, 'ink');
+  canvas.box(x, y, width, height - 1, upholstery);
+  if (vertical) {
+    canvas.vline(x + (side === 'west' ? 1 : width - 2), y + 1, height - 3, 'deepteal');
+  } else {
+    canvas.hline(x + 1, side === 'north' ? y + 2 : y + height - 3, width - 2, 'deepteal');
+  }
+}
+
 const roundMeetingTable = make(32, 32, (canvas) => {
-  const chairs: [number, number][] = [[13, 1], [13, 25], [1, 13], [25, 13]];
-  for (const [x, y] of chairs) canvas.box(x, y, 6, 6, RAMPS.charcoal);
-  canvas.outline('ink');
+  tableChair(canvas, 11, 0, 'north', 10);
+  tableChair(canvas, 11, 24, 'south', 10);
+  tableChair(canvas, 0, 13, 'west', 9);
+  tableChair(canvas, 25, 13, 'east', 9);
   const top = circle(16, 15, 10);
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if (top(x, y)) canvas.px(x, y, y < 12 ? 'white' : 'cream');
   canvas.outline('clay', (x, y) => top(x, y));
@@ -177,14 +192,23 @@ const whiteboardStand = make(32, 32, (canvas) => {
   canvas.hline(4, 20, 24, 'gray').px(8, 20, 'red').px(11, 20, 'blue');
 });
 
+const corkboardStand = make(32, 32, (canvas) => {
+  canvas.rect(6, 17, 2, 12, 'bark').rect(24, 17, 2, 12, 'bark');
+  canvas.hline(4, 29, 6, 'ink').hline(22, 29, 6, 'ink');
+  canvas.box(2, 2, 28, 18, RAMPS.woodDark).rect(4, 4, 24, 14, 'tan');
+  canvas.rect(6, 6, 6, 5, 'cream').px(9, 6, 'red');
+  canvas.rect(14, 8, 5, 7, 'lemon').px(16, 8, 'blue');
+  canvas.rect(21, 5, 4, 6, 'seafoam').px(22, 5, 'pine');
+  canvas.rect(8, 13, 4, 3, 'peach').px(9, 13, 'violet');
+});
+
 // ---- 3x2 (48x32) ----
 
 const meetingTable = make(48, 32, (canvas) => {
-  for (const x of [9, 21, 33]) {
-    canvas.box(x, 0, 6, 6, RAMPS.charcoal);
-    canvas.box(x, 26, 6, 6, RAMPS.charcoal);
+  for (const x of [7, 19, 31]) {
+    tableChair(canvas, x, 0, 'north', 10);
+    tableChair(canvas, x, 24, 'south', 10);
   }
-  canvas.outline('ink');
   canvas.box(3, 6, 42, 17, RAMPS.woodLight);
   canvas.rect(3, 21, 42, 3, 'peach');
   canvas.outline('clay', (_x, y) => y >= 6 && y <= 23);
@@ -222,20 +246,31 @@ const lSofa = make(48, 32, (canvas) => {
   canvas.rect(2, 14, 2, 1, ramp.outline).rect(44, 31, 2, 1, ramp.outline);
 });
 
+const receptionWood = { outline: 'deepteal', dark: 'pine', base: 'teal', light: 'seafoam' } satisfies Ramp;
+
+/** Balão de fala na frente da cabine, legível mesmo no zoom menor. */
+function receptionBadge(canvas: Canvas, x: number, y: number): void {
+  canvas.box(x, y, 12, 9, RAMPS.woodLight);
+  canvas.rect(x + 2, y + 2, 8, 4, 'deepteal').px(x + 3, y + 6, 'deepteal');
+  canvas.px(x + 4, y + 3, 'cream').px(x + 7, y + 3, 'cream');
+}
+
 const receptionDesk = make(48, 32, (canvas) => {
   canvas.box(0, 10, 48, 6, RAMPS.white);
-  canvas.box(0, 16, 48, 14, { outline: 'navy', dark: 'indigo', base: 'blue', light: 'sky' });
-  canvas.hline(4, 22, 40, 'sky');
-  canvas.rect(28, 3, 10, 7, 'shadow').rect(29, 4, 8, 5, 'sky').rect(32, 9, 2, 2, 'dusk');
+  canvas.box(0, 16, 48, 14, receptionWood);
+  canvas.hline(3, 26, 42, 'pine').vline(6, 18, 8, 'pine').vline(41, 18, 8, 'pine');
+  receptionBadge(canvas, 18, 18);
+  canvas.rect(31, 3, 10, 7, 'shadow').rect(32, 4, 8, 5, 'sky').rect(35, 9, 2, 2, 'dusk');
   canvas.rect(8, 11, 6, 3, 'leaf').px(9, 10, 'emerald').px(12, 10, 'emerald');
   canvas.outline('dusk', (_x, y) => y < 16);
-  canvas.outline('navy', (_x, y) => y >= 16);
+  canvas.px(3, 12, 'gold').px(4, 12, 'cream');
 });
 
 const receptionBack = make(48, 32, (canvas) => {
   canvas.box(0, 9, 48, 7, RAMPS.white);
-  canvas.box(0, 16, 48, 14, BLUE);
-  canvas.hline(4, 26, 40, 'blue');
+  canvas.box(0, 16, 48, 14, receptionWood);
+  canvas.hline(4, 26, 40, 'pine');
+  receptionBadge(canvas, 18, 18);
   canvas.rect(10, 3, 10, 7, 'shadow').rect(12, 4, 6, 4, 'slate').rect(14, 9, 2, 2, 'dusk');
   canvas.rect(34, 10, 6, 3, 'leaf').px(35, 9, 'emerald').px(38, 9, 'emerald');
 });
@@ -244,9 +279,10 @@ function receptionSide(facing: 'left' | 'right') {
   return make(32, 48, (canvas) => {
     const x = (left: number, width: number) => facing === 'left' ? left : 32 - left - width;
     canvas.box(x(3, 25), 4, 25, 34, RAMPS.white);
-    canvas.box(x(3, 6), 9, 6, 33, BLUE);
-    canvas.box(x(3, 25), 37, 25, 8, BLUE);
-    canvas.vline(x(5, 1), 13, 25, 'sky');
+    canvas.box(x(3, 6), 9, 6, 33, receptionWood);
+    canvas.box(x(3, 25), 36, 25, 10, receptionWood);
+    canvas.vline(x(5, 1), 13, 21, 'seafoam');
+    receptionBadge(canvas, x(10, 12), 36);
     canvas.rect(x(16, 7), 21, 7, 12, 'shadow').rect(x(17, 4), 22, 4, 9, 'sky');
     canvas.rect(x(20, 4), 27, 4, 2, 'dusk');
     canvas.rect(x(12, 6), 12, 6, 5, 'fern').px(x(14, 1), 11, 'leaf').px(x(16, 1), 10, 'emerald');
@@ -286,6 +322,7 @@ export const FURNITURE_2X2: TileArt[] = [
   { pixels: arcade, collides: true, itemId: 'arcade' },
   { pixels: bigPlanter, collides: true, itemId: 'planter' },
   { pixels: whiteboardStand, collides: true, itemId: 'whiteboard' },
+  { pixels: corkboardStand, collides: true, itemId: 'corkboard' },
 ];
 
 /** Tileset `furniture-3x2`: célula 48x32. */
@@ -305,8 +342,8 @@ export const FURNITURE_5X2: TileArt[] = [{
   collides: true,
   pixels: make(80, 32, (canvas) => {
     for (const center of [8, 24, 40, 56, 72]) {
-      canvas.box(center - 4, 0, 8, 8, RAMPS.charcoal);
-      canvas.box(center - 4, 24, 8, 8, RAMPS.charcoal);
+      tableChair(canvas, center - 5, 0, 'north', 10);
+      tableChair(canvas, center - 5, 24, 'south', 10);
     }
     canvas.box(1, 7, 78, 18, { outline: 'bark', dark: 'rosewood', base: 'taupe', light: 'oakSeam' });
     canvas.hline(3, 21, 74, 'oakSeam').hline(3, 23, 74, 'rosewood');

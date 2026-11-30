@@ -132,6 +132,7 @@ export function App() {
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connecting');
   const [openModal, setOpenModal] = useState<'create' | 'invite' | 'map' | 'reception' | null>(null);
   const [switchingSpace, setSwitchingSpace] = useState(false);
+  const [showHeaderActions, setShowHeaderActions] = useState(false);
   const [editor, setEditor] = useState<{ controller: EditorController; baseVersion: number } | null>(null);
 
   // Só a resposta do pedido mais recente vale: trocas rápidas de coworking chegam fora de ordem.
@@ -288,52 +289,61 @@ export function App() {
           </span>
         )}
         <span className="spacer" />
-        {current?.space.canEditMap && (
-          <button
-            type="button"
-            disabled={editor !== null}
-            onClick={() =>
-              setEditor({
-                controller: openEditor(current.space),
-                baseVersion: current.space.mapVersion,
-              })
-            }
-          >
-            Editar mapa
-          </button>
-        )}
-        {current?.space.role === 'admin' && (
-          <>
-            <button type="button" onClick={() => setOpenModal('map')}>
-              Gerenciar mapa
-            </button>
-            <button type="button" onClick={() => setOpenModal('reception')}>
-              Recepção
-            </button>
-            {import.meta.env.DEV && current.space.id === import.meta.env.VITE_RECEPTION_TEST_SPACE_ID && (
-              <TestReceptionCabinButton
-                key={current.space.id}
-                space={current.space}
-                hasReception={Boolean(current.map.reception)}
-                disabled={editor !== null || switchingSpace || connectionStatus !== 'online'}
-                onError={warn}
-              />
-            )}
-            <button type="button" onClick={() => setOpenModal('invite')}>
-              Convidar
-            </button>
-          </>
-        )}
-        <a href="/creditos">Créditos</a>
-        {!me.isGuest && (
-          <button type="button" onClick={() => setOpenModal('create')}>
-            Novo coworking
-          </button>
-        )}
-        <span>{me.isGuest ? 'Convidado' : me.name}</span>
-        <button type="button" onClick={logout}>
-          Sair
+        <button type="button" className="bar-menu" aria-expanded={showHeaderActions} aria-controls="workspace-actions"
+          onClick={() => setShowHeaderActions((shown) => !shown)}>
+          Menu
         </button>
+        <div id="workspace-actions" className="bar-actions" data-expanded={showHeaderActions}
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest('button, a')) setShowHeaderActions(false);
+          }}>
+          {current?.space.canEditMap && (
+            <button
+              type="button"
+              disabled={editor !== null}
+              onClick={() =>
+                setEditor({
+                  controller: openEditor(current.space),
+                  baseVersion: current.space.mapVersion,
+                })
+              }
+            >
+              Editar mapa
+            </button>
+          )}
+          {current?.space.role === 'admin' && (
+            <>
+              <button type="button" onClick={() => setOpenModal('map')}>
+                Gerenciar mapa
+              </button>
+              <button type="button" onClick={() => setOpenModal('reception')}>
+                Recepção
+              </button>
+              {import.meta.env.DEV && current.space.id === import.meta.env.VITE_RECEPTION_TEST_SPACE_ID && (
+                <TestReceptionCabinButton
+                  key={current.space.id}
+                  space={current.space}
+                  hasReception={Boolean(current.map.reception)}
+                  disabled={editor !== null || switchingSpace || connectionStatus !== 'online'}
+                  onError={warn}
+                />
+              )}
+              <button type="button" onClick={() => setOpenModal('invite')}>
+                Convidar
+              </button>
+            </>
+          )}
+          <a href="/creditos">Créditos</a>
+          {!me.isGuest && (
+            <button type="button" onClick={() => setOpenModal('create')}>
+              Novo coworking
+            </button>
+          )}
+          <span>{me.isGuest ? 'Convidado' : me.name}</span>
+          <button type="button" onClick={logout}>
+            Sair
+          </button>
+        </div>
       </header>
 
       {state.notice && (
