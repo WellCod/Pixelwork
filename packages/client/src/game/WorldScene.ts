@@ -27,6 +27,7 @@ import { createMeetingDoors, type MeetingDoor } from './meeting-doors.ts';
 import { Mover } from './mover.ts';
 import { receptionPath } from './reception-path.ts';
 import { drawReceptionAvatar, drawStool } from './reception-avatar.ts';
+import { animateAquarium, decorateArcade } from './furniture-details.ts';
 import { drawDeskJoins } from './desk-joins.ts';
 import { deskDecorFrame, deskSprites, isNear, seatedPose } from './presence.ts';
 import { baseZoom, canvasToCss } from './scale.ts';
@@ -95,6 +96,10 @@ export class WorldScene extends Phaser.Scene {
   private meetingDoors: MeetingDoor[] = [];
   private receptionObjects: Phaser.GameObjects.GameObject[] = [];
   private receptionRing: Phaser.GameObjects.Ellipse | undefined;
+  private furnitureDetails: ((time: number) => void)[] = [];
+  private nextFurnitureFrame = 0;
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly smallViewport = window.matchMedia('(max-width: 720px)');
   private receptionTrail!: Phaser.GameObjects.Graphics;
   private readonly avatars = new Map<string, Avatar>();
   private readonly deskObjects = new Map<string, Phaser.GameObjects.GameObject[]>();
@@ -149,7 +154,7 @@ export class WorldScene extends Phaser.Scene {
       const tileset = TILESETS[tile.id];
       const { tileWidth, tileHeight } = tileset;
       const item = tileset.items[tile.frame];
-      if (tileset.collides.includes(tile.frame)) {
+      if (tileset.collides.includes(tile.frame) || item === 'bar-stool') {
         paintContactShadows(shadows, object.x, object.y, furnitureContactShadows(item, tileWidth, tileHeight));
       }
       if (item === 'door') {
@@ -157,6 +162,13 @@ export class WorldScene extends Phaser.Scene {
         continue;
       }
       const image = this.add.image(object.x, object.y, sheetKey(tile.id), tile.frame).setOrigin(0, 1).setDepth(object.y);
+      if (item === 'aquarium') this.furnitureDetails.push(animateAquarium(this, object.x, object.y));
+      if (item === 'arcade') {
+        const arcade = world.map.arcades.find(({ x, y, height }) => x * TILE_PX === object.x && (y + height) * TILE_PX === object.y);
+        const alternate = arcade ? world.map.arcades.some((peer) => peer.pair === arcade.pair &&
+          (peer.x < arcade.x || (peer.x === arcade.x && peer.y < arcade.y))) : false;
+        this.furnitureDetails.push(decorateArcade(this, object.x, object.y, alternate));
+      }
       if (isCornerSofa(item, tileWidth, tileHeight)) {
         // A fileira de trás fica atrás de quem anda no vão, na frente do sofá.
         image.setCrop(0, TILE_PX, tileWidth, TILE_PX);
@@ -299,6 +311,10 @@ export class WorldScene extends Phaser.Scene {
       for (const door of this.meetingDoors) door.update(time, delta, world.zones.get(door.zoneKey)?.locked ?? false, positions);
     }
     const reception = world.receptionSession;
+    if (time >= this.nextFurnitureFrame) {
+      this.nextFurnitureFrame = time + 100;
+      for (const paint of this.furnitureDetails) paint(this.reducedMotion.matches ? 0 : time);
+    }
     this.receptionRing?.setVisible(reception?.state === 'active' && (this.options.isSpeaking?.(reception.identity) ?? false));
     const ghostOn = this.options.showGhost?.() ?? false;
     this.ghost?.setVisible(ghostOn && world.selfId !== null);
@@ -322,7 +338,8 @@ export class WorldScene extends Phaser.Scene {
       const near = self !== undefined && isNear(self.mover.x, self.mover.y, avatar.mover.x, avatar.mover.y);
       const showTitle = avatar.title.value !== '' && (near || avatar.hovered);
       const labelY = Math.round(y) + (northTableSeat ? (showTitle ? -44 : -32) : 1);
-      avatar.label.setPosition(Math.round(x), labelY);
+      avatar.label.setPosition(Math.round(x), labelY)
+        .setVisible(!this.smallViewport.matches || id === world.selfId || near || avatar.hovered);
       avatar.title.setPosition(Math.round(x), labelY + 12).setVisible(showTitle);
       if (avatar.chat) {
         const offset = this.options.hasVideoBubble?.(id) ? CHAT_OFFSET_OVER_VIDEO : CHAT_OFFSET;
@@ -545,12 +562,20 @@ export class WorldScene extends Phaser.Scene {
     if (!reception) return;
     const seated = world.map.reception?.seated === true;
     const { x, y, sprite, stool } = drawReceptionAvatar(this, reception.x, reception.y, seated, world.map.reception?.facing);
-    const label = new NamePill(this).set('Recepção · IA', reception.status === 'available' ? 'available' : 'away', false)
-      .setPosition(x, seated ? y - 31 : y + 1).setDepth(LABEL_DEPTH);
-    const ring = this.add.ellipse(x, y - 1, 14, 6, SPEAKING_COLOR, 0.35).setStrokeStyle(1, SPEAKING_COLOR).setDepth(y - 0.5).setVisible(false);
+    const available = reception.status === 'available';
+    const label = new NamePill(this).set('Recepção · IA', available ? 'available' : 'away', false)
+      .setPosition(x, seated ? y - 35 : y - 31).setDepth(LABEL_DEPTH);
+    const ringY = seated ? y - 18 : y - 17;
+    const ring = this.add.ellipse(x, ringY, 22, 24, SPEAKING_COLOR, 0.12).setStrokeStyle(1, SPEAKING_COLOR).setDepth(y - 0.5).setVisible(false);
     this.receptionRing = ring;
     this.receptionObjects = [sprite, label, ring];
     if (stool) this.receptionObjects.push(stool);
+    if (seated && (world.map.reception?.facing ?? 'down') === 'down') {
+      const lamp = this.add.graphics().setDepth(y + TILE_PX + 0.01)
+        .fillStyle(0x2e222f).fillRect(x - 20, y + 1, 5, 4)
+        .fillStyle(available ? 0x8fde5d : 0xefaa51).fillRect(x - 19, y + 2, 3, 2);
+      this.receptionObjects.push(lamp);
+    }
   }
 
   private addAvatar(player: Player): void {

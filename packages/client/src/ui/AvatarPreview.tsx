@@ -1,6 +1,6 @@
 import { characterImageUrl, type AvatarSpec, type CharacterLayer } from '@pixelwork/shared';
 import { useEffect, useRef } from 'react';
-import { COLS, FRAME_H, FRAME_W, composeAvatar, idleFrame, layersOf } from '../game/avatar-compose.ts';
+import { COLS, FRAME_H, FRAME_W, composeAvatar, idleFrame, layersOf, seatedFrame, walkFrames } from '../game/avatar-compose.ts';
 
 /** Cache por URL das camadas já pedidas: várias prévias abertas compartilham o mesmo download. */
 const layerImagesByUrl = new Map<string, Promise<HTMLImageElement>>();
@@ -27,20 +27,22 @@ const CROPS = {
   outfit: { top: 17, height: 15 },
 } as const;
 
-/** Frame parado do avatar composto, recortado em escala inteira para o editor. */
-export function AvatarPreview({ spec, scale = 3, direction = 'down', crop = 'full' }: {
+/** Avatar composto, recortado em escala inteira para o editor. */
+export function AvatarPreview({ spec, scale = 3, direction = 'down', crop = 'full', pose = 'idle' }: {
   spec: AvatarSpec;
   scale?: number;
   direction?: Parameters<typeof idleFrame>[0];
   crop?: keyof typeof CROPS;
+  pose?: 'idle' | 'walk' | 'seated';
 }) {
   const { top, height } = CROPS[crop];
   const canvas = useRef<HTMLCanvasElement>(null);
 
-  // Carrega as camadas, compõe a folha e desenha só o primeiro frame. `cancelled` descarta o
+  // Carrega as camadas e compõe a folha para a pose escolhida. `cancelled` descarta o
   // desenho de um avatar antigo quando a escolha muda antes de as imagens chegarem.
   useEffect(() => {
     let cancelled = false;
+    let cycle: number | undefined;
     const layers = layersOf(spec);
     void Promise.all(layers.map(([layer, id]) => loadLayer(layer, id))).then((loadedImages) => {
       const targetCanvas = canvas.current;
@@ -55,15 +57,27 @@ export function AvatarPreview({ spec, scale = 3, direction = 'down', crop = 'ful
       if (!context2d) return;
       // Pixel art: ampliar sem suavização para os pixels continuarem nítidos.
       context2d.imageSmoothingEnabled = false;
-      context2d.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
-      const frame = idleFrame(direction);
-      context2d.drawImage(sheet, 0, Math.floor(frame / COLS) * FRAME_H + top, FRAME_W, height,
-        0, 0, FRAME_W * scale, height * scale);
+      const draw = (frame: number) => {
+        context2d.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+        context2d.drawImage(sheet, (frame % COLS) * FRAME_W, Math.floor(frame / COLS) * FRAME_H + top, FRAME_W, height,
+          0, 0, FRAME_W * scale, height * scale);
+      };
+      const first = idleFrame(direction);
+      draw(pose === 'seated' ? seatedFrame(direction) : first);
+      if (pose === 'walk' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const frames = walkFrames(direction);
+        let step = 0;
+        cycle = window.setInterval(() => {
+          step = (step + 1) % frames.length;
+          draw(frames[step] ?? first);
+        }, 125);
+      }
     });
     return () => {
       cancelled = true;
+      window.clearInterval(cycle);
     };
-  }, [spec, scale, direction, top, height]);
+  }, [spec, scale, direction, top, height, pose]);
 
   return <canvas ref={canvas} width={FRAME_W * scale} height={height * scale} className="avatar-preview" />;
 }

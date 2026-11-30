@@ -40,7 +40,8 @@ export function furnitureContactShadows(item: string | undefined, width: number,
     return deskContactShadows(width, height);
   }
   if (item === 'meeting-table-long' || item === 'meeting-table-conference' || item === 'meeting-table-round') {
-    return [ellipse(width / 2 + 0.5, -3, width - 8, 5, 0.14)];
+    return [ellipse(width / 2, -2, width - 6, 5, 0.14)];
   }
+  if (item === 'bar-stool') return [ellipse(width / 2, -1.5, 12, 3, 0.16)];
   return [ellipse(width / 2 + 0.5, -1.5, width - 3, 5, 0.14)];
 }

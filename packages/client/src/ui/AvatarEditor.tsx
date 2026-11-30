@@ -32,8 +32,15 @@ const BODY_OPTIONS: readonly AvatarSpec['body'][] = BODY_IDS;
 
 const VIEWS = [
   { key: 'down', label: 'Frente' },
-  { key: 'left', label: 'Lado' },
+  { key: 'left', label: 'Esquerda' },
+  { key: 'right', label: 'Direita' },
   { key: 'up', label: 'Costas' },
+] as const;
+
+const POSES = [
+  { key: 'idle', label: 'Em pé' },
+  { key: 'walk', label: 'Andando' },
+  { key: 'seated', label: 'Sentado' },
 ] as const;
 
 function PalettePicker<Color extends string>({ legend, value, options, ramps, context, onChange }: {
@@ -57,12 +64,13 @@ function PalettePicker<Color extends string>({ legend, value, options, ramps, co
   );
 }
 
-/** Personalização do avatar com miniaturas e prévia em três direções. */
+/** Personalização com prévia nas direções e poses usadas no mapa. */
 export function AvatarEditor({ initial, onClose }: { initial: AvatarSpec; onClose: () => void }) {
   const [spec, setSpec] = useState(initial);
   const [collection, setCollection] = useState<CustomizationCollection>('default');
   const [section, setSection] = useState<(typeof SECTIONS)[number]['key']>('hair');
   const [view, setView] = useState<(typeof VIEWS)[number]['key']>('down');
+  const [pose, setPose] = useState<(typeof POSES)[number]['key']>('idle');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const outfits = collectionItems(OUTFIT_IDS, collection);
@@ -96,9 +104,10 @@ export function AvatarEditor({ initial, onClose }: { initial: AvatarSpec; onClos
       preview={
         <>
           <div className="customization-stage avatar-stage">
-            <AvatarPreview spec={spec} scale={5} direction={view} />
+            <AvatarPreview spec={spec} scale={5} direction={view} pose={pose} />
           </div>
           <CustomizationNav label="Ângulo da prévia" options={VIEWS} current={view} onChange={setView} />
+          <CustomizationNav label="Pose da prévia" options={POSES} current={pose} onChange={setPose} />
         </>
       }
       error={error}

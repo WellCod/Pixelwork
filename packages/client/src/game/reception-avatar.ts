@@ -10,9 +10,10 @@ const RECEPTION_AVATAR: AvatarSpec = {
 /** Banco para uma pose sentada sem cadeira desenhada no móvel. */
 export function drawStool(scene: Phaser.Scene): Phaser.GameObjects.Graphics {
   return scene.add.graphics()
-    .fillStyle(0x374e4a).fillRect(-6, -5, 2, 5).fillRect(4, -5, 2, 5)
-    .fillStyle(0x966c6c).fillRoundedRect(-7, -8, 14, 4, 1)
-    .fillStyle(0xe6cba5).fillRect(-6, -8, 12, 2);
+    .fillStyle(0x2e222f).fillRect(-6, -6, 2, 6).fillRect(4, -6, 2, 6)
+    .fillStyle(0x006a6a).fillRect(-7, -9, 14, 5)
+    .fillStyle(0x56ded6).fillRect(-5, -9, 10, 1)
+    .fillStyle(0x374e4a).fillRect(-5, -2, 10, 1);
 }
 
 /** Desenha a recepção na mesma pose no editor e no escritório. */

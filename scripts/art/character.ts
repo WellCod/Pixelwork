@@ -467,8 +467,14 @@ function frontHair(style: HairStyle, facing: Facing, dy: number): Pixels | null 
   }
   if (style === 'afro') {
     // Volume lateral do black power, que passa da cabeça.
-    const side = facing === 'up' ? ['K7K......K7K'] : ['.......K777K'];
-    for (let row = 0; row < 5; row++) stamp(frame, part('volume', side), X0, HEAD_Y + 1 + row + dy);
+    const silhouette = facing === 'up'
+      ? ['.K..........K.', 'K7K........K7K', 'K8..........7K', 'K7..........6K', '.KK........KK.']
+      : ['...........KK.', '..........K77K', '..........K87K', '..........K76K', '...........KK.'];
+    stamp(frame, grid(silhouette, 14, 'volume do afro'), X0 - 1, HEAD_Y + dy);
+  }
+  if (style === 'curly') {
+    const curls = facing === 'up' ? ['K7K......K7K', 'K8K......K8K', '.K........K.'] : ['.........K7K', '.........K8K', '..........K.'];
+    stamp(frame, grid(curls, PART_WIDTH, 'cachos'), X0, HEAD_Y + 4 + dy);
   }
   return frame;
 }
@@ -684,6 +690,8 @@ function grinchBackpack({ facing, phase, seated }: Pose): Pixels {
     canvas.px(10, y + 2, 'bark').px(9, y + 3, 'honey').px(8, y + 4, 'bark').px(7, y + 5, 'honey');
   } else if (facing === 'up') {
     canvas.rect(x + 5, y, 3, 2, 'pine').px(x + 6, y, 'mint').px(x + 3, y + 6, 'rust');
+    canvas.hline(x + 2, y + 6, width - 4, 'rust').px(x + 4, y + 6, 'lemon');
+    canvas.px(x + 1, y + 8, 'tan').px(x + width - 2, y + 8, 'rust');
   }
   return canvas.toPixels();
 }

@@ -7,6 +7,7 @@ interface Props {
   sim: NetSim;
   world: ClientWorld;
   stats: () => NetStats | null;
+  onZoom: (delta: -1 | 1) => void;
   onReplay?: () => void;
 }
 
@@ -14,11 +15,11 @@ interface Props {
 const formatMs = (value: number | null | undefined) => (value === null || value === undefined ? '—' : `${Math.round(value)} ms`);
 
 /**
- * Overlay de netcode (tecla F3 ou botão "Rede"): RTT, jitter, latência do tick, passos ainda não
+ * Diagnóstico (tecla F3 ou menu Mais): RTT, jitter, latência do tick, passos ainda não
  * confirmados e correções, mais o simulador de latência. Com ele aberto, o mapa mostra um
  * fantasma na posição que o servidor confirmou por último.
  */
-export function NetOverlay({ sim, world, stats, onReplay }: Props) {
+export function NetOverlay({ sim, world, stats, onZoom, onReplay }: Props) {
   useSyncExternalStore(
     (onChange) => sim.subscribe(onChange),
     () => sim.version,
@@ -48,9 +49,13 @@ export function NetOverlay({ sim, world, stats, onReplay }: Props) {
   if (!sim.overlay) {
     return (
       <details className="diagnostics-menu">
-        <summary aria-label="Diagnóstico">Diagnóstico</summary>
+        <summary aria-label="Mais controles do mapa">Mais</summary>
         <div>
-          <button type="button" onClick={() => sim.set({ overlay: true })}>Rede (F3)</button>
+          <div className="map-zoom" role="group" aria-label="Zoom do mapa">
+            <button type="button" title="Afastar (-)" aria-label="Afastar" onClick={() => onZoom(-1)}>−</button>
+            <button type="button" title="Aproximar (+)" aria-label="Aproximar" onClick={() => onZoom(1)}>+</button>
+          </div>
+          <button type="button" onClick={() => sim.set({ overlay: true })}>Diagnóstico (F3)</button>
           {onReplay && <button type="button" onClick={onReplay}>Replay</button>}
         </div>
       </details>
