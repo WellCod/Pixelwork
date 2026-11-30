@@ -58,7 +58,7 @@ async function probeReceptionText(page: Page, frames: ServerMsg[], pongId: numbe
   return frames.slice(firstProbeFrame).find((frame) => frame.t === 'reception.answer')?.text;
 }
 
-test('cancelar preserva a cabine e remover e restaurar altera voz e texto no mapa de teste', async ({ browser, baseURL }) => {
+test('cancelar preserva a cabine e remover e restaurar altera voz e texto no mapa de teste', async ({ browser, baseURL, request }) => {
   test.setTimeout(120_000);
   const { DATABASE_URL, DEMO_SPACE_SLUG, PUBLIC_URL, VITE_RECEPTION_TEST_SPACE_ID: labId } = process.env;
   if (!DATABASE_URL || !DEMO_SPACE_SLUG || !PUBLIC_URL || !labId || !baseURL) {
@@ -129,26 +129,38 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
     });
     let removedVersion: number | undefined;
 
-    const expectMemberBlocked = async (map: unknown, current: typeof before) => {
+    const expectCabinChangeBlocked = async (map: unknown, current: typeof before) => {
       expect(compileMap(map).ok).toBe(true);
       await expect(visitorCabinActions).toHaveCount(0);
-      const response = await visitor.request.put(mapUrl, {
-        headers: { Origin: origin },
-        data: { map, baseVersion: current.mapVersion },
-      });
-      if (response.ok() && current.mapVersion === before.mapVersion) {
-        removedVersion = current.mapVersion + 1;
+      const blocked = [
+        { session: visitor.request, status: 403, error: 'admin_only', role: 'membro comum' },
+        { session: request, status: 404, error: 'not_found', role: 'usuário sem vínculo' },
+      ];
+      for (const { session, status, error, role } of blocked) {
+        const response = await session.put(mapUrl, {
+          headers: { Origin: origin },
+          data: { map, baseVersion: current.mapVersion },
+        });
+        if (response.ok() && current.mapVersion === before.mapVersion) {
+          removedVersion = current.mapVersion + 1;
+        }
+        expect(response.status(), role).toBe(status);
+        expect(await response.json()).toEqual({ error });
+        expect(await readSpace(lab.id)).toEqual(current);
       }
-      expect(response.status()).toBe(403);
-      expect(await response.json()).toEqual({ error: 'admin_only' });
-      expect(await readSpace(lab.id)).toEqual(current);
     };
 
     try {
+      // A terceira sessão entra como convidado sem consumir um convite do laboratório.
+      const outsideLogin = await request.post(origin + '/auth/guest', { headers: { Origin: origin }, data: {} });
+      expect(outsideLogin.status()).toBe(201);
+      expect((await request.get(origin + '/me')).status()).toBe(200);
+      expect((await request.get(origin + '/spaces/' + lab.id)).status()).toBe(404);
+
       await test.step('Somente o admin pode remover a cabine', async () => {
         await expect(remove).toBeEnabled();
         const map = before.map as TiledDoc;
-        await expectMemberBlocked(apply(map, removeObject(map, 'furniture', cabin.id)).doc, before);
+        await expectCabinChangeBlocked(apply(map, removeObject(map, 'furniture', cabin.id)).doc, before);
       });
       await askAboutAurora(visitor);
       const firstVoice = await startVoice(visitor);
@@ -211,7 +223,7 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
         if (!withoutCabin || withoutCabin.mapVersion !== removedVersion) {
           throw new Error('A versão publicada sem a cabine não foi encontrada.');
         }
-        await expectMemberBlocked(before.map, withoutCabin);
+        await expectCabinChangeBlocked(before.map, withoutCabin);
       });
       await restore.click();
       await expect(remove).toBeEnabled();
