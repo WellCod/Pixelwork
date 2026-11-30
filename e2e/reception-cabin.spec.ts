@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { compileMap, type ClientMsg, type CompiledMap, type ServerMsg } from '@pixelwork/shared';
-import { receptionCabinOf, type TiledDoc } from '@pixelwork/shared/editor';
+import { apply, receptionCabinOf, removeObject, type TiledDoc } from '@pixelwork/shared/editor';
 import { invites } from '@pixelwork/shared/schema';
 import { expect, test, type Page } from '@playwright/test';
 import { RECEPTION_REMOVAL_WARNING } from '../packages/client/src/editor/reception-warning.ts';
@@ -116,13 +116,12 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
     const visitor = await join('member');
     const remove = admin.getByRole('button', { name: 'Remover cabine', exact: true });
     const restore = admin.getByRole('button', { name: 'Restaurar cabine', exact: true });
+    const visitorCabinActions = visitor.getByRole('button', { name: /^(Remover|Restaurar) cabine$/ });
     const before = await readSpace(lab.id);
-    if (!before || !receptionCabinOf(before.map as TiledDoc)) {
+    const cabin = before && receptionCabinOf(before.map as TiledDoc);
+    if (!before || !cabin) {
       throw new Error('Restaure a cabine no laboratório antes de executar o E2E.');
     }
-    await expect(visitor.getByRole('button', { name: /^(Remover|Restaurar) cabine$/ })).toHaveCount(0);
-    await askAboutAurora(visitor);
-    const firstVoice = await startVoice(visitor);
     const mapUrl = origin + '/spaces/' + lab.id + '/map';
     let publications = 0;
     admin.on('request', (request) => {
@@ -130,7 +129,30 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
     });
     let removedVersion: number | undefined;
 
+    const expectMemberBlocked = async (map: unknown, current: typeof before) => {
+      expect(compileMap(map).ok).toBe(true);
+      await expect(visitorCabinActions).toHaveCount(0);
+      const response = await visitor.request.put(mapUrl, {
+        headers: { Origin: origin },
+        data: { map, baseVersion: current.mapVersion },
+      });
+      if (response.ok() && current.mapVersion === before.mapVersion) {
+        removedVersion = current.mapVersion + 1;
+      }
+      expect(response.status()).toBe(403);
+      expect(await response.json()).toEqual({ error: 'admin_only' });
+      expect(await readSpace(lab.id)).toEqual(current);
+    };
+
     try {
+      await test.step('Somente o admin pode remover a cabine', async () => {
+        await expect(remove).toBeEnabled();
+        const map = before.map as TiledDoc;
+        await expectMemberBlocked(apply(map, removeObject(map, 'furniture', cabin.id)).doc, before);
+      });
+      await askAboutAurora(visitor);
+      const firstVoice = await startVoice(visitor);
+
       await test.step('Cancelar mantém a cabine e a mesma sessão de voz e permite perguntas por texto', async () => {
         const cancellation = admin.waitForEvent('dialog', { timeout: 15_000 }).then(async (dialog) => {
           const message = dialog.message();
@@ -183,6 +205,14 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
       expect(await probeReceptionText(visitor, frames, 1924113)).toBeUndefined();
       expect(await visitor.evaluate(() => (window.__pixelwork as unknown as ReceptionDebug).world.receptionAnswer)).toBe('');
 
+      await test.step('Somente o admin pode restaurar a cabine', async () => {
+        await expect(restore).toBeEnabled();
+        const withoutCabin = await readSpace(lab.id);
+        if (!withoutCabin || withoutCabin.mapVersion !== removedVersion) {
+          throw new Error('A versão publicada sem a cabine não foi encontrada.');
+        }
+        await expectMemberBlocked(before.map, withoutCabin);
+      });
       await restore.click();
       await expect(remove).toBeEnabled();
       await askAboutAurora(visitor);
