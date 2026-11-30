@@ -46,7 +46,19 @@ async function startVoice(page: Page): Promise<string> {
   }
 }
 
-test('remover e restaurar a cabine encerra e reativa voz e texto no mapa de teste', async ({ browser, baseURL }) => {
+async function probeReceptionText(page: Page, frames: ServerMsg[], pongId: number): Promise<string | undefined> {
+  const firstProbeFrame = frames.length;
+  await page.evaluate((id) => {
+    const { connection } = window.__pixelwork as unknown as ReceptionDebug;
+    connection.send({ t: 'reception.ask', text: 'Onde fica a Sala Aurora?' });
+    connection.send({ t: 'ping', id });
+  }, pongId);
+  // O pong marca que o servidor já processou a pergunta neste WebSocket.
+  await expect.poll(() => frames.slice(firstProbeFrame).some((frame) => frame.t === 'pong' && frame.id === pongId)).toBe(true);
+  return frames.slice(firstProbeFrame).find((frame) => frame.t === 'reception.answer')?.text;
+}
+
+test('cancelar preserva a cabine e remover e restaurar altera voz e texto no mapa de teste', async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
   const { DATABASE_URL, DEMO_SPACE_SLUG, PUBLIC_URL, VITE_RECEPTION_TEST_SPACE_ID: labId } = process.env;
   if (!DATABASE_URL || !DEMO_SPACE_SLUG || !PUBLIC_URL || !labId || !baseURL) {
@@ -112,9 +124,40 @@ test('remover e restaurar a cabine encerra e reativa voz e texto no mapa de test
     await askAboutAurora(visitor);
     const firstVoice = await startVoice(visitor);
     const mapUrl = origin + '/spaces/' + lab.id + '/map';
+    let publications = 0;
+    admin.on('request', (request) => {
+      if (request.url() === mapUrl && request.method() === 'PUT') publications++;
+    });
     let removedVersion: number | undefined;
 
     try {
+      await test.step('Cancelar mantém a cabine e a mesma sessão de voz e permite perguntas por texto', async () => {
+        const cancellation = admin.waitForEvent('dialog', { timeout: 15_000 }).then(async (dialog) => {
+          const message = dialog.message();
+          await dialog.dismiss();
+          return message;
+        });
+        const [message] = await Promise.all([cancellation, remove.click({ timeout: 15_000 })]);
+        expect(message).toBe(RECEPTION_REMOVAL_WARNING + '\n\nSalvar mesmo assim?');
+        await expect(remove).toBeEnabled();
+        await expect(restore).toHaveCount(0);
+
+        // Durante a voz, o painel exibe o atendimento ativo. Confere o texto pelo mesmo WebSocket da interface.
+        expect(await probeReceptionText(visitor, frames, 1924112)).toContain('Aurora');
+        const preserved = await visitor.evaluate((identity) => {
+          const { world, media } = window.__pixelwork as unknown as ReceptionDebug;
+          const session = world.receptionSession;
+          return {
+            seated: world.map.reception?.seated,
+            sameSession: session?.state === 'active' && session.identity === identity,
+            subscribed: media.debugState()[identity]?.audio,
+          };
+        }, firstVoice);
+        expect(preserved).toEqual({ seated: true, sameSession: true, subscribed: true });
+        expect(publications).toBe(0);
+        expect(await readSpace(lab.id)).toEqual(before);
+      });
+
       const confirmation = admin.waitForEvent('dialog', { timeout: 15_000 }).then(async (dialog) => {
         const message = dialog.message();
         await dialog.accept();
@@ -137,16 +180,7 @@ test('remover e restaurar a cabine encerra e reativa voz e texto no mapa de test
       }, firstVoice, { timeout: 15_000 });
       await expect(visitor.getByRole('button', { name: 'Perguntar por texto', exact: true })).toHaveCount(0);
 
-      const firstProbeFrame = frames.length;
-      const pongId = 1924113;
-      await visitor.evaluate((id) => {
-        const { connection } = window.__pixelwork as unknown as ReceptionDebug;
-        connection.send({ t: 'reception.ask', text: 'Onde fica a Sala Aurora?' });
-        connection.send({ t: 'ping', id });
-      }, pongId);
-      // A resposta ao ping é emitida depois de o servidor processar reception.ask no mesmo WebSocket.
-      await expect.poll(() => frames.slice(firstProbeFrame).some((frame) => frame.t === 'pong' && frame.id === pongId)).toBe(true);
-      expect(frames.slice(firstProbeFrame).some((frame) => frame.t === 'reception.answer')).toBe(false);
+      expect(await probeReceptionText(visitor, frames, 1924113)).toBeUndefined();
       expect(await visitor.evaluate(() => (window.__pixelwork as unknown as ReceptionDebug).world.receptionAnswer)).toBe('');
 
       await restore.click();
