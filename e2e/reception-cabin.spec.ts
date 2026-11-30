@@ -124,6 +124,8 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
     if (!before || !cabin) {
       throw new Error('Restaure a cabine no laboratório antes de executar o E2E.');
     }
+    const originalMap = before.map as TiledDoc;
+    const removalMap = apply(originalMap, removeObject(originalMap, 'furniture', cabin.id)).doc;
     const mapUrl = origin + '/spaces/' + lab.id + '/map';
     let publications = 0;
     admin.on('request', (request) => {
@@ -153,6 +155,22 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
       }
     };
 
+    const expectStaleChangeBlocked = async (map: TiledDoc, current: typeof before) => {
+      const compiled = compileMap(map);
+      if (!compiled.ok) throw new Error('A alteração da cabine precisa ser válida.');
+      expect(current.mapVersion).toBeGreaterThan(before.mapVersion);
+      const response = await admin.request.put(mapUrl, {
+        headers: { Origin: origin },
+        data: { map, baseVersion: before.mapVersion },
+      });
+      if (response.ok() && !compiled.map.reception) {
+        removedVersion = current.mapVersion + 1;
+      }
+      expect(response.status()).toBe(409);
+      expect(await response.json()).toEqual({ error: 'stale_map', version: current.mapVersion });
+      expect(await readSpace(lab.id)).toEqual(current);
+    };
+
     try {
       expect((await anonymous.request.get(origin + '/me')).status()).toBe(401);
       // A terceira sessão entra como convidado sem consumir um convite do laboratório.
@@ -163,8 +181,7 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
 
       await test.step('Somente o admin pode remover a cabine', async () => {
         await expect(remove).toBeEnabled();
-        const map = before.map as TiledDoc;
-        await expectCabinChangeBlocked(apply(map, removeObject(map, 'furniture', cabin.id)).doc, before);
+        await expectCabinChangeBlocked(removalMap, before);
       });
       await askAboutAurora(visitor);
       const firstVoice = await startVoice(visitor);
@@ -221,13 +238,16 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
       expect(await probeReceptionText(visitor, frames, 1924113)).toBeUndefined();
       expect(await visitor.evaluate(() => (window.__pixelwork as unknown as ReceptionDebug).world.receptionAnswer)).toBe('');
 
+      const withoutCabin = await readSpace(lab.id);
+      if (!withoutCabin || withoutCabin.mapVersion !== removedVersion) {
+        throw new Error('A versão publicada sem a cabine não foi encontrada.');
+      }
       await test.step('Somente o admin pode restaurar a cabine', async () => {
         await expect(restore).toBeEnabled();
-        const withoutCabin = await readSpace(lab.id);
-        if (!withoutCabin || withoutCabin.mapVersion !== removedVersion) {
-          throw new Error('A versão publicada sem a cabine não foi encontrada.');
-        }
-        await expectCabinChangeBlocked(before.map, withoutCabin);
+        await expectCabinChangeBlocked(originalMap, withoutCabin);
+      });
+      await test.step('Restaurar com a versão anterior à remoção retorna 409', async () => {
+        await expectStaleChangeBlocked(originalMap, withoutCabin);
       });
       await restore.click();
       await expect(remove).toBeEnabled();
@@ -236,9 +256,13 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
       expect(newVoice).not.toBe(firstVoice);
       await visitor.getByRole('button', { name: 'Encerrar', exact: true }).click();
       const restored = await readSpace(lab.id);
-      expect(restored?.mapVersion).toBe(before.mapVersion + 2);
-      const compiled = compileMap(restored?.map);
+      if (!restored) throw new Error('O mapa restaurado não foi encontrado.');
+      expect(restored.mapVersion).toBe(before.mapVersion + 2);
+      const compiled = compileMap(restored.map);
       expect(compiled.ok && compiled.map.reception?.seated).toBe(true);
+      await test.step('Remover com uma versão anterior à restauração retorna 409', async () => {
+        await expectStaleChangeBlocked(removalMap, restored);
+      });
     } finally {
       // Se uma asserção falhar após remover, restaura a versão inicial apenas se ninguém editou depois.
       const current = await readSpace(lab.id);
