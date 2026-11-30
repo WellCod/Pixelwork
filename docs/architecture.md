@@ -872,12 +872,16 @@ Decisões da fase 7 (editor no app, `packages/client/src/editor`):
   sobe com `docker run`, porque o service container do GitHub não aceita `--dev --bind 0.0.0.0`.
   O estado de debug do E2E é o mesmo `window.__pixelwork` do modo de desenvolvimento.
 
-### E2E local da cabine da recepção
+### E2E da cabine da recepção
 
-O teste usa a demo com voz local e LiveKit ativos. A configuração do cliente em
+No GitHub Actions, o job `e2e` cria o coworking **Teste da recepção** no Postgres
+descartável do runner, com spawn perto da cabine. O Playwright sobe o aplicativo no
+runner e usa o mesmo LiveKit do job, com o worker RTC publicando áudio sintético.
+
+A execução local usa a demo com voz local e LiveKit ativos. A configuração do cliente em
 `packages/client/.env.local` deve apontar `VITE_RECEPTION_TEST_SPACE_ID` para o coworking
 **Teste da recepção**, com a cabine instalada perto do ponto de entrada. Use o mesmo
-`.env` que iniciou o servidor. O cenário fica desativado na suíte padrão.
+`.env` que iniciou o servidor. Na suíte local, o cenário roda sob demanda.
 
 No PowerShell, execute na raiz do projeto:
 

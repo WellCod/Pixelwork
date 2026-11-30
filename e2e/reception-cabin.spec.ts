@@ -49,8 +49,8 @@ async function startVoice(page: Page): Promise<string> {
 test('remover e restaurar a cabine encerra e reativa voz e texto no mapa de teste', async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
   const { DATABASE_URL, DEMO_SPACE_SLUG, PUBLIC_URL, VITE_RECEPTION_TEST_SPACE_ID: labId } = process.env;
-  if (!DATABASE_URL || !DEMO_SPACE_SLUG || !PUBLIC_URL || !labId || !baseURL || !process.env.PIXELWORK_E2E_URL) {
-    throw new Error('Carregue os arquivos de ambiente da demo e defina PIXELWORK_E2E_URL.');
+  if (!DATABASE_URL || !DEMO_SPACE_SLUG || !PUBLIC_URL || !labId || !baseURL) {
+    throw new Error('Carregue o ambiente do servidor e configure VITE_RECEPTION_TEST_SPACE_ID.');
   }
   const origin = new URL(baseURL).origin;
   if (origin !== new URL(PUBLIC_URL).origin || !['localhost', '127.0.0.1', '[::1]'].includes(new URL(DATABASE_URL).hostname)) {
