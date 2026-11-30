@@ -114,6 +114,8 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
 
     const admin = await join('admin');
     const visitor = await join('member');
+    const anonymous = await browser.newContext({ ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
+    contexts.add(anonymous);
     const remove = admin.getByRole('button', { name: 'Remover cabine', exact: true });
     const restore = admin.getByRole('button', { name: 'Restaurar cabine', exact: true });
     const visitorCabinActions = visitor.getByRole('button', { name: /^(Remover|Restaurar) cabine$/ });
@@ -133,6 +135,7 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
       expect(compileMap(map).ok).toBe(true);
       await expect(visitorCabinActions).toHaveCount(0);
       const blocked = [
+        { session: anonymous.request, status: 401, error: 'unauthenticated', role: 'usuário sem login' },
         { session: visitor.request, status: 403, error: 'admin_only', role: 'membro comum' },
         { session: request, status: 404, error: 'not_found', role: 'usuário sem vínculo' },
       ];
@@ -151,6 +154,7 @@ test('cancelar preserva a cabine e remover e restaurar altera voz e texto no map
     };
 
     try {
+      expect((await anonymous.request.get(origin + '/me')).status()).toBe(401);
       // A terceira sessão entra como convidado sem consumir um convite do laboratório.
       const outsideLogin = await request.post(origin + '/auth/guest', { headers: { Origin: origin }, data: {} });
       expect(outsideLogin.status()).toBe(201);
